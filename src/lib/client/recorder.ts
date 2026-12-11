@@ -5,6 +5,8 @@
  * avoids a second permission prompt and a delay before each answer.
  */
 
+import { meter, type Meter } from "./audio";
+
 // Two minutes stay below the limit even if a browser ignores the bitrate hint.
 const SEGMENT_MS = 2 * 60 * 1000;
 // Plenty for speech, and keeps uploads small on a weak connection.
@@ -22,6 +24,7 @@ export class Recorder {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private onSegment: ((audio: Blob) => void) | null = null;
   private segmentDone: Promise<void> = Promise.resolve();
+  private meter: Meter | null = null;
 
   /** Asks for the microphone. Must be called from a tap. */
   async open(): Promise<void> {
@@ -31,6 +34,13 @@ export class Recorder {
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
+    this.meter?.close();
+    this.meter = meter(this.stream);
+  }
+
+  /** How loud the microphone is right now, from 0 to 1. Zero while not recording. */
+  level(): number {
+    return this.recorder ? (this.meter?.level() ?? 0) : 0;
   }
 
   get recording(): boolean {
@@ -84,6 +94,8 @@ export class Recorder {
   /** Stops recording and releases the microphone. */
   async close(): Promise<void> {
     await this.stop();
+    this.meter?.close();
+    this.meter = null;
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = null;
   }

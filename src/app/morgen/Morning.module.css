@@ -60,6 +60,98 @@
   font-size: 2rem;
 }
 
+/* The glow behind the dreamcatcher. --level is the voice, from 0 to 1. */
+.ear {
+  --level: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.ear > * {
+  grid-area: 1 / 1;
+}
+
+.halo,
+.breath {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.halo {
+  background: radial-gradient(
+    circle,
+    rgba(244, 217, 160, 0.75) 0%,
+    rgba(232, 184, 107, 0.35) 42%,
+    rgba(232, 184, 107, 0) 70%
+  );
+  opacity: calc(var(--level) * 0.95);
+  transform: scale(calc(1.05 + var(--level) * 0.7));
+}
+
+/* Slow breathing, so the screen shows that it listens even while you pause. */
+.breath {
+  border: 2px solid rgba(232, 184, 107, 0.55);
+  opacity: 0;
+}
+
+.ear[data-active="true"] .breath {
+  animation: breath 2.8s ease-in-out infinite;
+}
+
+.ear[data-active="false"] .halo {
+  opacity: 0;
+}
+
+.earLogo {
+  transform: scale(calc(1 + var(--level) * 0.08));
+}
+
+@keyframes breath {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+/* With reduced motion the glow still follows the voice, but nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .halo {
+    transform: scale(1.4);
+  }
+
+  .earLogo {
+    transform: none;
+  }
+
+  .ear[data-active="true"] .breath {
+    opacity: 0.45;
+  }
+}
+
+.live {
+  display: block;
+  margin-bottom: 0.35rem;
+  color: var(--amber);
+}
+
+.live::before {
+  content: "";
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber);
+}
+
 .finish {
   position: fixed;
   z-index: 2;

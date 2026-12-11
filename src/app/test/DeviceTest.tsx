@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { chime, unlockAudio } from "@/lib/client/audio";
 import { fetchAuthStatus } from "@/lib/client/auth";
 import { keepAwake, Recorder, recordingSupported } from "@/lib/client/recorder";
 
@@ -92,19 +93,11 @@ export function DeviceTest() {
   }
 
   function testSound() {
-    // A soft two-second tone, started by a tap as iOS requires.
-    const context = new AudioContext();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.frequency.value = 330;
-    gain.gain.setValueAtTime(0.0001, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.2, context.currentTime + 0.3);
-    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 2);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 2);
-    oscillator.onended = () => void context.close();
-    setSound("Ein leiser Ton spielt zwei Sekunden lang und wird dabei leiser.");
+    // Started by a tap, as iOS requires, and declared as playback so that the
+    // mute switch does not silence it.
+    unlockAudio("speaker");
+    chime("done", 0.2);
+    setSound("Drei kurze, aufsteigende Töne. Sie sollten auch mit Stummschalter zu hören sein.");
   }
 
   const origin = facts?.origin ?? "";
@@ -190,7 +183,10 @@ export function DeviceTest() {
 
       <section className="glass card stack">
         <h2>Test 4: Ton</h2>
-        <p className="dim">Prüfe das einmal mit und einmal ohne Stummschalter.</p>
+        <p className="dim">
+          Prüfe das einmal mit und einmal ohne Stummschalter. Die App meldet ihren Ton als Wiedergabe
+          an, damit der Schalter ihn nicht stumm stellt.
+        </p>
         <button className="btn glass" onClick={testSound}>
           Ton abspielen
         </button>

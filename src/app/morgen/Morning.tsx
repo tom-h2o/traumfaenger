@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DreamCard } from "@/components/DreamCard";
 import { Logo } from "@/components/Logo";
 import { ApiError, goToSignIn, postJson } from "@/lib/client/api";
+import { audioMode, chime, loadSpeech, play, unlockAudio } from "@/lib/client/audio";
 import { saveDream, transcribeAll, type SavedDream } from "@/lib/client/dreams";
 import { enqueue, removeDream } from "@/lib/client/queue";
 import { keepAwake, Recorder, recordingSupported } from "@/lib/client/recorder";
@@ -12,6 +13,8 @@ import styles from "./Morning.module.css";
 
 type Phase =
   | { name: "intro" }
+  /** The app reads a question aloud; recording starts when it has finished. */
+  | { name: "asking"; question: string }
   /** Recording. `question` is null while the dream itself is being told. */
   | { name: "listening"; question: string | null; paused: boolean }
   | { name: "thinking" }
@@ -35,7 +38,42 @@ type Session = {
   transcript: string;
   followUps: FollowUp[];
   release: () => void;
+  /** Cuts the spoken question short, while one is playing. */
+  hush: (() => void) | null;
 };
+
+/**
+ * Shows that the microphone hears something: a glow behind the dreamcatcher
+ * that follows the voice. The level is written straight to the element, so
+ * sixty readings a second do not re-render the page.
+ */
+function Ear({ level, active, children }: { level: () => number; active: boolean; children: ReactNode }) {
+  const element = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const target = element.current;
+    if (!target || !active) return;
+    let shown = 0;
+    let frame = requestAnimationFrame(function follow() {
+      const heard = level();
+      // Rise at once, fall slowly: the glow should not flicker between words.
+      shown += (heard - shown) * (heard > shown ? 0.55 : 0.1);
+      target.style.setProperty("--level", shown.toFixed(3));
+      frame = requestAnimationFrame(follow);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      target.style.setProperty("--level", "0");
+    };
+  }, [active, level]);
+
+  return (
+    <span className={styles.ear} data-active={active} ref={element}>
+      <span className={styles.halo} />
+      <span className={styles.breath} />
+      {children}
+    </span>
+  );
+}
 
 export function Morning() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
@@ -44,6 +82,7 @@ export function Morning() {
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+  const [level] = useState(() => () => session.current?.recorder.level() ?? 0);
 
   function record(current: Session, question: string | null) {
     current.pieces = [];
@@ -62,18 +101,50 @@ export function Morning() {
   }
 
   async function end(current: Session) {
+    session.current = null;
+    current.hush?.();
     await current.recorder.close();
     current.release();
-    session.current = null;
+    // With the microphone closed, iOS would mute the closing tone again.
+    audioMode("speaker");
   }
 
   async function fail(current: Session, error: unknown) {
     await end(current);
     if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+    chime("problem");
     setPhase({ name: "kept", offline: error instanceof ApiError && error.offline });
   }
 
+  /**
+   * Puts a question to the person: read aloud if a voice is set up, otherwise
+   * shown with a tone. Recording starts only afterwards, so the app's own
+   * voice does not end up in the answer.
+   */
+  async function ask(current: Session, question: string) {
+    const speech = await loadSpeech(question);
+    if (session.current !== current) return;
+    if (speech) {
+      setPhase({ name: "asking", question });
+      const playing = play(speech);
+      current.hush = playing.stop;
+      await playing.done;
+      current.hush = null;
+      if (session.current !== current) return;
+    }
+    if (document.visibilityState === "hidden") {
+      // The app went to the background meanwhile; wait for the person.
+      current.pieces = [];
+      return setPhase({ name: "listening", question, paused: true });
+    }
+    record(current, question);
+    if (!speech) chime("listen");
+    setPhase({ name: "listening", question, paused: false });
+  }
+
   async function begin() {
+    // First thing in the tap, before anything waits: iOS allows sound only then.
+    unlockAudio("conversation");
     if (!recordingSupported()) {
       return setPhase({ name: "blocked", message: "Dieser Browser kann keinen Ton aufnehmen." });
     }
@@ -96,9 +167,11 @@ export function Morning() {
       transcript: "",
       followUps: [],
       release: await keepAwake(),
+      hush: null,
     };
     session.current = current;
     record(current, null);
+    chime("listen");
     setPhase({ name: "listening", question: null, paused: false });
   }
 
@@ -121,6 +194,7 @@ export function Morning() {
           await current.stored;
           await removeDream(current.dreamId);
           await end(current);
+          chime("problem");
           return setPhase({ name: "silence" });
         }
         current.transcript = text;
@@ -136,10 +210,7 @@ export function Morning() {
           transcript: current.transcript,
           followUps: current.followUps,
         });
-        if (question) {
-          record(current, question);
-          return setPhase({ name: "listening", question, paused: false });
-        }
+        if (question) return await ask(current, question);
       }
 
       setPhase({ name: "writing" });
@@ -151,6 +222,7 @@ export function Morning() {
         followUps: current.followUps,
       });
       await end(current);
+      chime("done");
       setPhase({ name: "done", saved });
     } catch (error) {
       await fail(current, error);
@@ -161,6 +233,7 @@ export function Morning() {
     const current = session.current;
     const now = phaseRef.current;
     if (!current || now.name !== "listening") return;
+    unlockAudio("conversation");
     try {
       await current.recorder.open();
     } catch {
@@ -180,6 +253,8 @@ export function Morning() {
       const current = session.current;
       const now = phaseRef.current;
       if (document.visibilityState !== "hidden" || !current) return;
+      // A question being read is cut short; `ask` then waits in the paused state.
+      current.hush?.();
       if (now.name !== "listening" || now.paused) return;
       void current.recorder.stop();
       setPhase({ ...now, paused: true });
@@ -233,13 +308,40 @@ export function Morning() {
           ) : (
             <p className={`fade-in ${styles.prompt}`}>Erzähl, was dir einfällt.</p>
           )}
-          <Logo size="min(52vw, 13rem)" weave={phase.paused ? "none" : "loop"} />
+          <Ear level={level} active={!phase.paused}>
+            <Logo size="min(52vw, 13rem)" weave={phase.paused ? "none" : "loop"} className={styles.earLogo} />
+          </Ear>
           <p className="dim">
-            {phase.paused ? "Pausiert. Tippe, um weiterzuerzählen." : "Tippe, wenn du alles gesagt hast."}
+            {phase.paused ? (
+              "Pausiert. Tippe, um weiterzuerzählen."
+            ) : (
+              <>
+                <span className={styles.live}>Ich höre zu</span>
+                Tippe, wenn du alles gesagt hast.
+              </>
+            )}
           </p>
         </button>
         <button className={`btn glass ${styles.finish}`} onClick={() => advance(true)} disabled={phase.paused}>
           Fertig
+        </button>
+      </main>
+    );
+  }
+
+  if (phase.name === "asking") {
+    return (
+      <main className={`page center ${styles.morning}`}>
+        <button
+          className={styles.stage}
+          onClick={() => session.current?.hush?.()}
+          aria-label="Frage überspringen und gleich antworten"
+        >
+          <p className={`fade-in ${styles.question}`} aria-live="polite">
+            {phase.question}
+          </p>
+          <Logo size="min(52vw, 13rem)" />
+          <p className="dim">Tippe, um gleich zu antworten.</p>
         </button>
       </main>
     );

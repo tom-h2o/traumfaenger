@@ -8,12 +8,14 @@ Stufe 1 ist gebaut:
 
 - Anmeldung mit Passkey (Face ID), Wiederherstellungscode, Sitzung über 90 Tage
 - Morgenmodus: Aufnahme, Spracherkennung, Rückfragen, fertiger Eintrag
+- Die Rückfragen werden vorgelesen, sobald `ELEVENLABS_API_KEY` gesetzt ist; ohne Schlüssel erscheinen sie als Text mit einem Ton
+- Beim Zuhören leuchtet der Traumfänger im Takt der Stimme
 - „Kein Traum erinnert“ mit einem Tipp
 - Übersicht: Träume pro Woche, wiederkehrende Traumzeichen, Liste der Einträge
 - Offline: Die App öffnet ohne Verbindung, Aufnahmen warten auf dem Handy und werden beim nächsten Öffnen gesichert
 - Gerätetest unter `/test`
 
-Noch offen: Abendmodus, Flüstermodus, Sprachausgabe und Admin-Bereich (Stufe 2), Nachtübung, Traumbilder, Wochenrückblick und Export (Stufe 3).
+Noch offen: Abendmodus, Flüstermodus, Stimmenauswahl und Admin-Bereich (Stufe 2), Nachtübung, Traumbilder, Wochenrückblick und Export (Stufe 3).
 
 ## Einrichtung auf Vercel
 
