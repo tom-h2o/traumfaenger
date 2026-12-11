@@ -15,7 +15,7 @@ const localDir = path.join(process.cwd(), ".data");
 
 function assertAvailable() {
   if (!hasBlob && isProduction) {
-    throw new ConfigError("Vercel Blob ist nicht verbunden (BLOB_READ_WRITE_TOKEN fehlt).");
+    throw new ConfigError("Der Blob-Speicher ist noch nicht mit dem Projekt verbunden.");
   }
 }
 
