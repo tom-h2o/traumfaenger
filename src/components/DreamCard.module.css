@@ -1,0 +1,35 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  text-align: left;
+}
+
+.card h2 a {
+  color: var(--text);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lucid {
+  margin-left: 0.6rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #1b1405;
+  font-weight: 600;
+}
+
+.clarity {
+  color: var(--amber);
+  letter-spacing: 0.15em;
+  margin-left: 0.25rem;
+}
+
+.clarityRest {
+  color: var(--text-faint);
+}

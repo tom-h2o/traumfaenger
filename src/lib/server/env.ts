@@ -1,0 +1,48 @@
+import "server-only";
+
+export const isProduction = process.env.NODE_ENV === "production";
+
+/** Thrown when a required setting is missing. The message is safe to show. */
+export class ConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConfigError";
+  }
+}
+
+export function requireEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new ConfigError(`Einstellung ${name} fehlt.`);
+  return value;
+}
+
+/**
+ * Hosts this deployment may be reached under. With APP_ORIGIN set, only that
+ * one counts. Without it, the Vercel-assigned hosts and localhost are accepted,
+ * which keeps preview deployments and local development working.
+ */
+function allowedOrigins(): string[] {
+  if (process.env.APP_ORIGIN) return [process.env.APP_ORIGIN.replace(/\/$/, "")];
+  const hosts = [
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_URL,
+  ].filter((h): h is string => Boolean(h));
+  const origins = hosts.map((h) => `https://${h}`);
+  if (!isProduction) {
+    const port = process.env.PORT ?? "3000";
+    origins.push(`http://localhost:${port}`);
+  }
+  return origins;
+}
+
+/**
+ * The origin this request was made to, if it is one we serve. Passkeys are
+ * bound to it, so it must never come from an unchecked header.
+ */
+export function requestOrigin(request: Request): string | null {
+  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  if (!host) return null;
+  const allowed = allowedOrigins();
+  return allowed.find((origin) => new URL(origin).host === host) ?? null;
+}

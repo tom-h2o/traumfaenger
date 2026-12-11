@@ -1,0 +1,85 @@
+.morning {
+  justify-content: space-evenly;
+}
+
+.guide {
+  max-width: 26rem;
+  align-items: center;
+}
+
+.ring {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 1rem;
+  background: none;
+  border: none;
+  border-radius: 2rem;
+  cursor: pointer;
+  filter: drop-shadow(0 0 32px rgba(232, 184, 107, 0.3));
+  transition: transform 0.25s var(--ease);
+}
+
+.ring:active {
+  transform: scale(0.97);
+}
+
+.ringLabel {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 2rem;
+}
+
+/* The whole screen is the button: nobody should have to aim half asleep. */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: calc(env(safe-area-inset-top) + 2rem) 1.5rem calc(env(safe-area-inset-bottom) + 7rem);
+  background: none;
+  border: none;
+  cursor: pointer;
+  text-align: center;
+}
+
+.question {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: clamp(1.9rem, 8vw, 2.6rem);
+  line-height: 1.2;
+  max-width: 22rem;
+  text-wrap: balance;
+}
+
+.prompt {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 2rem;
+}
+
+.finish {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 1.5rem);
+  transform: translateX(-50%);
+  min-width: 10rem;
+}
+
+.finish:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rem;
+}
+
+.result {
+  justify-content: space-between;
+}

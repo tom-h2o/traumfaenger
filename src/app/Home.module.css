@@ -1,0 +1,47 @@
+.home {
+  justify-content: space-between;
+}
+
+.hello {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  color: var(--text);
+  padding: 1rem;
+  border-radius: 2rem;
+  filter: drop-shadow(0 0 28px rgba(232, 184, 107, 0.22));
+  transition: transform 0.25s var(--ease);
+}
+
+.start:active {
+  transform: scale(0.97);
+}
+
+.startLabel {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 2rem;
+  letter-spacing: 0.01em;
+}
+
+.actions {
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.5rem;
+  border-radius: 50%;
+  background: var(--amber);
+  vertical-align: middle;
+}

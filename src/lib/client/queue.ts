@@ -1,0 +1,83 @@
+/**
+ * Recordings waiting on this device. Every recording is written here before it
+ * is uploaded and only removed once its dream is saved on the server, so a
+ * dropped connection can never cost a dream.
+ */
+
+export type QueuedRecording = {
+  id: string;
+  /** The dream this recording belongs to. */
+  dreamId: string;
+  /** Local date of the morning, YYYY-MM-DD. */
+  date: string;
+  /** Position within the dream's recordings. */
+  order: number;
+  /** For an answer: the question it replies to. Empty for the dream itself. */
+  question: string;
+  audio: Blob;
+  createdAt: number;
+};
+
+const DB_NAME = "traumfaenger";
+const STORE = "recordings";
+
+function open(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore(STORE, { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  const db = await open();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const transaction = db.transaction(STORE, mode);
+      const request = work(transaction.objectStore(STORE));
+      transaction.oncomplete = () => resolve(request.result);
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function enqueue(recording: Omit<QueuedRecording, "id" | "createdAt">): Promise<void> {
+  await run("readwrite", (store) =>
+    store.put({ ...recording, id: crypto.randomUUID(), createdAt: Date.now() }),
+  );
+}
+
+export async function queued(): Promise<QueuedRecording[]> {
+  const all = await run<QueuedRecording[]>("readonly", (store) => store.getAll());
+  return all.sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
+}
+
+export async function removeDream(dreamId: string): Promise<void> {
+  const mine = (await queued()).filter((recording) => recording.dreamId === dreamId);
+  const db = await open();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      for (const recording of mine) transaction.objectStore(STORE).delete(recording.id);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** How many dreams still wait to be uploaded. */
+export async function waitingDreams(): Promise<number> {
+  try {
+    return new Set((await queued()).map((recording) => recording.dreamId)).size;
+  } catch {
+    return 0;
+  }
+}

@@ -1,0 +1,15 @@
+import { api, HttpError, json } from "@/lib/server/api";
+import { transcribe } from "@/lib/server/ai";
+
+// Vercel accepts request bodies up to 4.5 MB; the browser records in segments
+// that stay below this.
+const MAX_BYTES = 4.4 * 1024 * 1024;
+
+export const POST = api(async ({ request }) => {
+  const mimeType = (request.headers.get("content-type") ?? "").split(";")[0].trim();
+  if (!mimeType.startsWith("audio/")) throw new HttpError(415, "Es wird eine Audioaufnahme erwartet.");
+  const audio = Buffer.from(await request.arrayBuffer());
+  if (audio.length === 0) throw new HttpError(400, "Die Aufnahme ist leer.");
+  if (audio.length > MAX_BYTES) throw new HttpError(413, "Die Aufnahme ist zu groß.");
+  return json({ text: await transcribe(audio, mimeType) });
+});

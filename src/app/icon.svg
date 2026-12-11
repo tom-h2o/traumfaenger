@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0B0E1F"/><stop offset="1" stop-color="#1A2048"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#E8B86B" stop-opacity="0.22"/><stop offset="1" stop-color="#E8B86B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" fill="url(#sky)"/>
+  <circle cx="8.96" cy="7.68" r="0.35200000000000004" fill="#E6DFD0" opacity="0.6499999999999999"/><circle cx="52.48" cy="5.76" r="0.2464" fill="#E6DFD0" opacity="0.5599999999999999"/><circle cx="58.24" cy="19.84" r="0.42240000000000005" fill="#E6DFD0" opacity="0.71"/><circle cx="4.48" cy="26.88" r="0.2816" fill="#E6DFD0" opacity="0.59"/><circle cx="14.08" cy="55.04" r="0.38720000000000004" fill="#E6DFD0" opacity="0.6799999999999999"/><circle cx="49.92" cy="57.6" r="0.3168" fill="#E6DFD0" opacity="0.62"/><circle cx="35.2" cy="3.2" r="0.21120000000000003" fill="#E6DFD0" opacity="0.53"/><circle cx="59.52" cy="43.52" r="0.2464" fill="#E6DFD0" opacity="0.5599999999999999"/><circle cx="3.2" cy="46.08" r="0.21120000000000003" fill="#E6DFD0" opacity="0.53"/><circle cx="25.6" cy="60.16" r="0.2464" fill="#E6DFD0" opacity="0.5599999999999999"/><circle cx="43.52" cy="10.88" r="0.17600000000000002" fill="#E6DFD0" opacity="0.5"/><circle cx="19.2" cy="12.8" r="0.17600000000000002" fill="#E6DFD0" opacity="0.5"/>
+  <circle cx="32" cy="32" r="33" fill="url(#glow)"/>
+  <g fill="none" stroke="#E8B86B" stroke-linejoin="round">
+    <circle cx="32" cy="32" r="22" stroke-width="1.32"/>
+    <path d="M32 10L49.2 18.28L53.45 36.9L41.55 51.82L22.45 51.82L10.55 36.9L14.8 18.28ZM40.6 14.14L51.32 27.59L47.5 44.36L32 51.82L16.5 44.36L12.68 27.59L23.4 14.14ZM45.96 20.87L49.41 35.97L39.75 48.09L24.25 48.09L14.59 35.97L18.04 20.87L32 14.14ZM47.69 28.42L44.58 42.03L32 48.09L19.42 42.03L16.31 28.42L25.02 17.5L38.98 17.5ZM46.13 35.23L38.29 45.06L25.71 45.06L17.87 35.23L20.67 22.96L32 17.5L43.33 22.96ZM42.21 40.14L32 45.06L21.79 40.14L19.27 29.09L26.33 20.23L37.67 20.23L44.73 29.09ZM37.11 42.6L26.89 42.6L20.53 34.62L22.8 24.66L32 20.23L41.2 24.66L43.47 34.62ZM32 42.6L23.71 38.61L21.66 29.64L27.4 22.45L36.6 22.45L42.34 29.64L40.29 38.61ZM27.86 40.61L22.69 34.13L24.53 26.04L32 22.45L39.47 26.04L41.31 34.13L36.14 40.61Z" stroke-width="0.35200000000000004" opacity="0.9"/>
+  </g>
+  <path d="M32 26.66L32.83 31.17L37.34 32L32.83 32.83L32 37.34L31.17 32.83L26.66 32L31.17 31.17Z" fill="#F4D9A0"/>
+</svg>
