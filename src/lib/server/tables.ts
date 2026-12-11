@@ -22,6 +22,8 @@ type Backend = {
   rows(tab: string): Promise<string[][]>;
   append(tab: string, row: string[]): Promise<void>;
   update(tab: string, rowNumber: number, row: string[]): Promise<void>;
+  /** Replaces every row below the header. */
+  replace(tab: string, rows: string[][]): Promise<void>;
 };
 
 // --- Google Sheets ---------------------------------------------------------
@@ -110,6 +112,11 @@ const googleBackend: Backend = {
       body: { values: [row] },
     });
   },
+  async replace(tab, rows) {
+    await sheets(`/values/${range(tab, "A2:ZZ")}:clear`, { method: "POST", body: {} });
+    if (rows.length === 0) return;
+    await sheets(`/values/${range(tab, "A2")}?${RAW}`, { method: "PUT", body: { values: rows } });
+  },
 };
 
 // --- Local file (development only) -----------------------------------------
@@ -126,11 +133,18 @@ async function loadLocal(): Promise<LocalData> {
   }
 }
 
-async function changeLocal(change: (data: LocalData) => void): Promise<void> {
-  const data = await loadLocal();
-  change(data);
-  await mkdir(path.dirname(localFile), { recursive: true });
-  await writeFile(localFile, JSON.stringify(data, null, 2));
+// One change at a time: two requests rewriting the file at once would lose one of them.
+let localChanges: Promise<void> = Promise.resolve();
+
+function changeLocal(change: (data: LocalData) => void): Promise<void> {
+  const done = localChanges.then(async () => {
+    const data = await loadLocal();
+    change(data);
+    await mkdir(path.dirname(localFile), { recursive: true });
+    await writeFile(localFile, JSON.stringify(data, null, 2));
+  });
+  localChanges = done.catch(() => undefined);
+  return done;
 }
 
 const localBackend: Backend = {
@@ -140,6 +154,7 @@ const localBackend: Backend = {
   rows: async (tab) => (await loadLocal())[tab]?.rows ?? [],
   append: (tab, row) => changeLocal((d) => void d[tab].rows.push(row)),
   update: (tab, rowNumber, row) => changeLocal((d) => void (d[tab].rows[rowNumber - 2] = row)),
+  replace: (tab, rows) => changeLocal((d) => void (d[tab].rows = rows)),
 };
 
 // --- Shared ----------------------------------------------------------------
@@ -221,5 +236,15 @@ export function updateRow(
 ): Promise<void> {
   return withHeader(tab, columns, (header) =>
     backend().update(tab, stored.rowNumber, toCells(header, { ...stored.values, ...changes })),
+  );
+}
+
+/** Replaces the whole content of a tab that the app computes itself. */
+export function replaceRows(tab: string, columns: readonly string[], rows: Row[]): Promise<void> {
+  return withHeader(tab, columns, (header) =>
+    backend().replace(
+      tab,
+      rows.map((values) => toCells(header, values)),
+    ),
   );
 }

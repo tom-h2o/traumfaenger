@@ -1,0 +1,297 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { loadSpeech, play, unlockAudio, type Playback } from "@/lib/client/audio";
+import { cachedSettings, fetchSettings, storeSettings } from "@/lib/client/settings";
+import {
+  MODE_NAMES,
+  MODES,
+  SPEED_MAX,
+  SPEED_MIN,
+  VOLUME,
+  type Exercise,
+  type Mode,
+  type Settings,
+} from "@/lib/settings";
+import styles from "./Settings.module.css";
+
+type VoiceOption = { id: string; name: string; gender: string; description: string; german: boolean };
+
+type Voices = { name: "loading" | "none" | "failed" } | { name: "ready"; voices: VoiceOption[] };
+
+/** How many voices are offered before "Alle Stimmen zeigen". */
+const FEW = 4;
+const SAMPLE = "Guten Morgen. Erzähl mir, was du geträumt hast.";
+const EXERCISES: { id: Exercise; hint: string }[] = [
+  { id: "MILD", hint: "Den Traum noch einmal durchgehen und sich vornehmen, das Träumen zu bemerken." },
+  { id: "SSILD", hint: "Reihum auf Sehen, Hören und Körper achten, bis der Schlaf kommt." },
+];
+
+const tempo = (value: number) => (value === 1 ? "normal" : `${Math.round(value * 100)} %`);
+
+export function SettingsPage() {
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [voices, setVoices] = useState<Voices>({ name: "loading" });
+  const [all, setAll] = useState(false);
+  const [status, setStatus] = useState<"" | "saving" | "saved" | "failed">("");
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const playback = useRef<Playback | null>(null);
+  /** Only the newest change is written; a slider sends many in a row. */
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    fetchSettings()
+      .then(setSettings)
+      .catch((error) => {
+        if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+        setSettings(cachedSettings());
+        setStatus("failed");
+      });
+    getJson<{ voices: VoiceOption[] }>("/api/voices")
+      .then(({ voices }) => setVoices({ name: "ready", voices }))
+      .catch((error) => {
+        if (error instanceof ApiError && error.unauthenticated) return;
+        setVoices({ name: error instanceof ApiError && error.status === 503 ? "none" : "failed" });
+      });
+    return () => {
+      playback.current?.stop();
+      if (pending.current) clearTimeout(pending.current);
+    };
+  }, []);
+
+  function change(next: Settings) {
+    setSettings(next);
+    setStatus("saving");
+    if (pending.current) clearTimeout(pending.current);
+    pending.current = setTimeout(() => {
+      storeSettings(next)
+        .then(() => setStatus("saved"))
+        .catch((error) => {
+          if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+          setStatus("failed");
+        });
+    }, 600);
+  }
+
+  async function preview(key: string, voice: string, mode: Mode, speed: number) {
+    // First thing in the tap: iOS allows sound only then.
+    unlockAudio("speaker");
+    playback.current?.stop();
+    if (previewing === key) return setPreviewing(null);
+    setPreviewing(key);
+    const audio = await loadSpeech(SAMPLE, { mode, voice: voice || undefined, speed });
+    if (!audio) return setPreviewing(null);
+    playback.current = play(audio, VOLUME[mode]);
+    await playback.current.done;
+    setPreviewing((current) => (current === key ? null : current));
+  }
+
+  async function signOut() {
+    await postJson("/api/auth/logout").catch(() => undefined);
+    // A full page load on purpose: pages are opened from the offline cache.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/anmelden");
+  }
+
+  if (!settings) {
+    return (
+      <main className="page">
+        <p className="dim" role="status">Lädt …</p>
+      </main>
+    );
+  }
+
+  const list = voices.name === "ready" ? voices.voices : [];
+  const chosenFirst = [...list].sort(
+    (a, b) => Number(b.id === settings.voiceId) - Number(a.id === settings.voiceId),
+  );
+  const shown = all ? chosenFirst : chosenFirst.slice(0, FEW);
+  const speaks = voices.name === "ready";
+
+  return (
+    <main className="page">
+      <header className="row spread">
+        <h1>Einstellungen</h1>
+        <a href="/" className="btn btn-quiet">
+          Schließen
+        </a>
+      </header>
+
+      <p className={`small ${status === "failed" ? "error" : "dim"} ${styles.status}`} role="status">
+        {status === "saving" && "Speichert …"}
+        {status === "saved" && "Gespeichert."}
+        {status === "failed" && "Das Speichern hat nicht geklappt. Prüfe die Verbindung."}
+      </p>
+
+      <section className="glass card stack">
+        <h2>Stimme</h2>
+        {voices.name === "loading" && <p className="dim" role="status">Stimmen werden geladen …</p>}
+        {voices.name === "none" && (
+          <p className="dim">
+            Es ist noch keine Sprachausgabe eingerichtet. Hinterlege den ElevenLabs-Schlüssel in
+            Vercel, dann erscheinen hier die Stimmen. Bis dahin zeigt die App alle Texte nur an.
+          </p>
+        )}
+        {voices.name === "failed" && (
+          <p className="error">Die Stimmen konnten nicht geladen werden.</p>
+        )}
+        {speaks && list.length === 0 && (
+          <p className="dim">In deinem ElevenLabs-Konto ist keine Stimme verfügbar.</p>
+        )}
+        {shown.map((voice) => {
+          const chosen = voice.id === settings.voiceId;
+          return (
+            <div key={voice.id} className={styles.voice} data-chosen={chosen}>
+              <button
+                className={styles.pick}
+                aria-pressed={chosen}
+                onClick={() => change({ ...settings, voiceId: voice.id, voiceName: voice.name })}
+              >
+                <span className={styles.name}>{voice.name}</span>
+                <span className="dim small">
+                  {[voice.gender, voice.description, voice.german ? "" : "Deutsch nicht bestätigt"]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </button>
+              <button
+                className="btn btn-quiet"
+                onClick={() => preview(`stimme:${voice.id}`, voice.id, "morgen", settings.speed.morgen)}
+                aria-label={`${voice.name} anhören`}
+              >
+                {previewing === `stimme:${voice.id}` ? "Stopp" : "Anhören"}
+              </button>
+            </div>
+          );
+        })}
+        {!all && list.length > FEW && (
+          <button className="btn glass" onClick={() => setAll(true)}>
+            Alle {list.length} Stimmen zeigen
+          </button>
+        )}
+        {speaks && settings.voiceId && (
+          <p className="dim small">
+            Nach einem Wechsel der Stimme oder des Tempos müssen die festen Audiotexte im{" "}
+            <a href="/admin" className="amber">
+              Admin-Bereich
+            </a>{" "}
+            neu erzeugt werden.
+          </p>
+        )}
+      </section>
+
+      <section className="glass card stack">
+        <h2>Sprachausgabe</h2>
+        {MODES.map((mode) => (
+          <div key={mode} className="stack" style={{ gap: "0.35rem" }}>
+            <div className="row spread">
+              <span id={`sprache-${mode}`}>{MODE_NAMES[mode]}</span>
+              <button
+                className="switch"
+                role="switch"
+                aria-checked={settings.speech[mode]}
+                aria-labelledby={`sprache-${mode}`}
+                onClick={() =>
+                  change({ ...settings, speech: { ...settings.speech, [mode]: !settings.speech[mode] } })
+                }
+              />
+            </div>
+            {settings.speech[mode] && (
+              <div className={styles.tempo}>
+                <label className="dim small" htmlFor={`tempo-${mode}`}>
+                  Tempo: {tempo(settings.speed[mode])}
+                </label>
+                <input
+                  id={`tempo-${mode}`}
+                  type="range"
+                  min={SPEED_MIN}
+                  max={SPEED_MAX}
+                  step={0.05}
+                  value={settings.speed[mode]}
+                  onChange={(event) =>
+                    change({
+                      ...settings,
+                      speed: { ...settings.speed, [mode]: Number(event.target.value) },
+                    })
+                  }
+                />
+                {speaks && (
+                  <button
+                    className="btn btn-quiet"
+                    onClick={() => preview(`tempo:${mode}`, settings.voiceId, mode, settings.speed[mode])}
+                  >
+                    {previewing === `tempo:${mode}` ? "Stopp" : "Anhören"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+        <div className="row spread">
+          <span id="morgenansage">
+            Morgenansage
+            <br />
+            <span className="dim small">Die kurze Einleitung, bevor die Aufnahme beginnt</span>
+          </span>
+          <button
+            className="switch"
+            role="switch"
+            aria-checked={settings.briefing}
+            aria-labelledby="morgenansage"
+            onClick={() => change({ ...settings, briefing: !settings.briefing })}
+          />
+        </div>
+        <p className="dim small">
+          Abend und Nacht sind bewusst leiser. Die Lautstärke selbst stellst du am Gerät ein.
+        </p>
+      </section>
+
+      <section className="glass card stack">
+        <h2>Nachtübung</h2>
+        <p className="dim small">Womit die Nachtübung beginnt. Wechseln kannst du jederzeit.</p>
+        <div className="segments" role="group" aria-label="Standardübung">
+          {EXERCISES.map(({ id }) => (
+            <button
+              key={id}
+              aria-pressed={settings.exercise === id}
+              onClick={() => change({ ...settings, exercise: id })}
+            >
+              {id}
+            </button>
+          ))}
+        </div>
+        <p className="dim small">{EXERCISES.find(({ id }) => id === settings.exercise)?.hint}</p>
+      </section>
+
+      <section className="glass card stack">
+        <div className="row spread">
+          <span id="traumbilder">
+            <strong>Traumbilder</strong>
+            <br />
+            <span className="dim small">Zu jedem Traum wird ein Bild gezeichnet</span>
+          </span>
+          <button
+            className="switch"
+            role="switch"
+            aria-checked={settings.images}
+            aria-labelledby="traumbilder"
+            onClick={() => change({ ...settings, images: !settings.images })}
+          />
+        </div>
+      </section>
+
+      <nav className="stack" aria-label="Weiteres">
+        <a href="/admin" className="btn glass btn-wide">
+          Admin-Bereich
+        </a>
+        <a href="/test" className="btn glass btn-wide">
+          Gerätetest
+        </a>
+        <button className="btn btn-quiet btn-wide" onClick={signOut}>
+          Abmelden
+        </button>
+      </nav>
+    </main>
+  );
+}

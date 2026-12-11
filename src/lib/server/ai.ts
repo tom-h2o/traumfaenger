@@ -4,7 +4,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createPartFromBase64, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
-import type { FollowUp } from "@/lib/dream";
+import { formatDate, type Dream, type FollowUp, type Night } from "@/lib/dream";
+import { HttpError } from "./api";
 import { isProduction, requireEnv } from "./env";
 import { recordUsage } from "./usage";
 
@@ -33,11 +34,38 @@ Gib nur den gesprochenen Text zurück, ohne Zeitmarken, Sprecherangaben oder Anm
 Füllwörter wie "ähm" lässt du weg. Erfinde nichts dazu: Unverständliche Stellen markierst du mit [unverständlich].
 Ist nichts zu hören, gib eine leere Antwort zurück.`;
 
-export async function transcribe(audio: Buffer, mimeType: string): Promise<string> {
-  if (mock) return "Ich war in einem Haus am Meer, und plötzlich stand das Wasser im Flur. Meine Schwester war auch da.";
+const WHISPER_PROMPT = `Transkribiere diese Sprachaufnahme wörtlich auf Deutsch.
+Die Person ist mitten in der Nacht aufgewacht und flüstert ein paar Stichworte zu einem Traum, sehr leise und oft nur einzelne Wörter, etwa "Boot, Sturm, alter Schulhof".
+Gib nur das Geflüsterte zurück, einzelne Stichworte durch Kommas getrennt, ohne Zeitmarken oder Anmerkungen.
+Erfinde nichts dazu: Unverständliche Stellen lässt du weg.
+Ist nichts zu hören, gib eine leere Antwort zurück.`;
+
+const SPOKEN_PROMPT = `Transkribiere diese Sprachaufnahme wörtlich auf Deutsch.
+Die Person liegt im Bett und spricht leise ein oder zwei Sätze.
+Gib nur den gesprochenen Text zurück, ohne Zeitmarken, Sprecherangaben oder Anmerkungen.
+Füllwörter wie "ähm" lässt du weg. Erfinde nichts dazu.
+Ist nichts zu hören, gib eine leere Antwort zurück.`;
+
+/** What a recording holds; the listening instructions differ. */
+export type RecordingKind = "traum" | "fluestern" | "satz";
+
+const PROMPTS: Record<RecordingKind, string> = {
+  traum: TRANSCRIBE_PROMPT,
+  fluestern: WHISPER_PROMPT,
+  satz: SPOKEN_PROMPT,
+};
+
+const MOCK_TEXTS: Record<RecordingKind, string> = {
+  traum: "Ich war in einem Haus am Meer, und plötzlich stand das Wasser im Flur. Meine Schwester war auch da.",
+  fluestern: "Boot, Sturm, alter Schulhof",
+  satz: "Ich möchte vom Fliegen über das Meer träumen.",
+};
+
+export async function transcribe(audio: Buffer, mimeType: string, kind: RecordingKind = "traum"): Promise<string> {
+  if (mock) return MOCK_TEXTS[kind];
   const response = await gemini().models.generateContent({
     model: TRANSCRIBE_MODEL,
-    contents: [createPartFromBase64(audio.toString("base64"), mimeType), TRANSCRIBE_PROMPT],
+    contents: [createPartFromBase64(audio.toString("base64"), mimeType), PROMPTS[kind]],
     config: { temperature: 0 },
   });
   recordUsage({
@@ -65,6 +93,8 @@ So fragst du:
 - Ein kurzer Satz, höchstens etwa fünfzehn Wörter, in einfachem Deutsch und per Du. Die Frage wird vorgelesen und groß angezeigt.
 - Keine Deutung, kein Lob, keine Einleitung, keine Wiederholung dessen, was gesagt wurde.
 
+Manchmal gibt es eine Nachtnotiz: Stichworte, die die Person mitten in der Nacht geflüstert hat, um den Traum nicht zu vergessen. Kommt ein Stichwort daraus in der Erzählung noch nicht vor, frage zuerst danach, zum Beispiel: "Du hast nachts Sturm notiert. Was war mit dem Sturm?"
+
 Setze "fertig" auf true und lass "frage" leer, wenn der Traum schon rund erzählt ist, wenn die Person sagt, dass sie nichts mehr weiß, oder wenn eine weitere Frage nur noch Kleinigkeiten brächte.`;
 
 const FollowUpSchema = z.object({
@@ -88,7 +118,12 @@ export async function nextQuestion(input: {
   nightNote: string;
 }): Promise<string | null> {
   if (input.followUps.length >= MAX_FOLLOW_UPS) return null;
-  if (mock) return input.followUps.length === 0 ? "Wo genau warst du, als das Wasser kam?" : null;
+  if (mock) {
+    if (input.followUps.length > 0) return null;
+    return input.nightNote
+      ? "Du hast nachts Sturm notiert. Was war mit dem Sturm?"
+      : "Wo genau warst du, als das Wasser kam?";
+  }
 
   const first = input.followUps.length === 0;
   const response = await claude().messages.parse({
@@ -134,6 +169,8 @@ Der Eintrag:
 - seltsames: was im Wachleben nicht möglich oder sehr unwahrscheinlich wäre ("Fliegen", "Wasser im Flur", "Ort verwandelt sich").
 - klarheit: wie gut der Traum erinnert wird, von 1 (nur ein Bruchstück oder Gefühl) bis 5 (lange, zusammenhängende Handlung mit vielen Einzelheiten). Sagt die Person selbst etwas dazu, gilt das.
 - luzid: true nur, wenn die Person im Traum gemerkt hat, dass sie träumt.
+- bild: die Kernszene des Traums als kurze Bildbeschreibung für eine Zeichnung, ein bis zwei Sätze, höchstens vierzig Wörter. Beschreibe nur, was zu sehen ist: Ort, Gestalten, das Seltsame. Diese Beschreibung verlässt als Einziges das Tagebuch, deshalb enthält sie keine Namen und keine Verwandtschaft ("eine Frau" statt "Mama"), keine Gefühle und keine Angaben zum Zeichenstil.
+- bezug: Du bekommst, falls vorhanden, die Absicht vom Vorabend und Tagesrückblicke der letzten Tage. Hat der Traum erkennbar mit einem davon zu tun, beschreibe das in einem kurzen Satz und nenne den Tag ("Das Gespräch vom Dienstag taucht als Prüfung auf."). Erlebtes zeigt sich oft erst nach einigen Tagen im Traum. Erzwinge keinen Bezug: Gibt es keinen, bleibt das Feld leer.
 
 Stichworte sind kurz, höchstens drei Wörter, ohne Komma oder Semikolon, im Singular und ohne Artikel. Kommt etwas nicht vor, bleibt die Liste leer.
 Du bekommst die Stichworte früherer Träume. Passt eines davon auf diesen Traum, verwende es wörtlich wieder, statt eine neue Schreibweise einzuführen ("Mama" bleibt "Mama", nicht "Mutter"). Nur so lassen sich Wiederholungen zählen.`;
@@ -147,6 +184,8 @@ const EntrySchema = z.object({
   seltsames: z.array(z.string()),
   klarheit: z.number().int(),
   luzid: z.boolean(),
+  bild: z.string(),
+  bezug: z.string(),
 });
 
 export type EntryDraft = {
@@ -158,7 +197,12 @@ export type EntryDraft = {
   oddities: string[];
   clarity: number;
   lucid: boolean;
+  imagePrompt: string;
+  relation: string;
 };
+
+/** What the evenings before the dream held, to find links between day and dream. */
+export type DayContext = { intention: string; dayNotes: { date: string; note: string }[] };
 
 export type KnownTags = { people: string[]; places: string[]; feelings: string[]; oddities: string[] };
 
@@ -172,6 +216,7 @@ export async function writeEntry(input: {
   followUps: FollowUp[];
   nightNote: string;
   known: KnownTags;
+  days: DayContext;
 }): Promise<EntryDraft | null> {
   if (mock) {
     return {
@@ -183,6 +228,8 @@ export async function writeEntry(input: {
       oddities: ["Wasser im Flur"],
       clarity: 3,
       lucid: false,
+      imagePrompt: "Ein Haus am Meer, in dessen Flur das Wasser steht. Zwei Gestalten sehen zu.",
+      relation: input.days.intention ? "Das Meer passt zu deiner Absicht vom Abend." : "",
     };
   }
 
@@ -192,6 +239,17 @@ Orte: ${input.known.places.join(", ") || "noch keine"}
 Gefühle: ${input.known.feelings.join(", ") || "noch keine"}
 Seltsames: ${input.known.oddities.join(", ") || "noch keine"}
 </fruehere_stichworte>`;
+
+  const days = [
+    input.days.intention ? `<absicht_vom_abend>\n${input.days.intention}\n</absicht_vom_abend>` : "",
+    input.days.dayNotes.length > 0
+      ? `<tagesrueckblicke>\n${input.days.dayNotes
+          .map(({ date, note }) => `${formatDate(date)}: ${note}`)
+          .join("\n")}\n</tagesrueckblicke>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   // If a safety classifier declines the request, the API retries on its
   // default fallback model within the same call instead of failing the entry.
@@ -205,7 +263,9 @@ Seltsames: ${input.known.oddities.join(", ") || "noch keine"}
     messages: [
       {
         role: "user",
-        content: `${known}\n\n${conversationText(input.transcript, input.followUps, input.nightNote)}`,
+        content: [known, days, conversationText(input.transcript, input.followUps, input.nightNote)]
+          .filter(Boolean)
+          .join("\n\n"),
       },
     ],
   });
@@ -227,5 +287,281 @@ Seltsames: ${input.known.oddities.join(", ") || "noch keine"}
     oddities: cleanTags(result.seltsames),
     clarity: Math.min(5, Math.max(1, result.klarheit)),
     lucid: result.luzid,
+    imagePrompt: result.bild.trim(),
+    relation: result.bezug.trim(),
   };
+}
+
+// --- Interpretation --------------------------------------------------------
+
+const INTERPRET_SYSTEM = `Du schreibst eine mögliche Deutung zu einem Traum aus einem privaten Traumtagebuch. Die Person hat ausdrücklich darum gebeten.
+
+Eine Traumdeutung ist Spekulation, und so soll sie sich lesen: als Angebot, nicht als Befund. Schreibe in Möglichkeiten ("könnte", "vielleicht", "ein Gedanke dazu").
+
+So gehst du vor:
+- Bleib nah an dem, was im Traum tatsächlich vorkam, vor allem an den Gefühlen und dem Seltsamen.
+- Wenn du die Absicht vom Vorabend oder Tagesrückblicke bekommst, darfst du Verbindungen vorschlagen, ohne sie zu behaupten.
+- Keine Sätze aus dem Symbollexikon ("Wasser steht für Gefühle"), die zu jedem Traum passen würden. Keine Diagnosen, keine Ratschläge fürs Leben.
+- Zwei bis drei kurze Absätze in einfachem Deutsch und per Du. Am Ende steht eine offene Frage, mit der die Person selbst weiterdenken kann.
+- Reiner Text ohne Überschriften, Listen oder Hervorhebungen.`;
+
+function dreamText(dream: Dream): string {
+  return `<traum datum="${dream.date}">
+Titel: ${dream.title}
+Zusammenfassung: ${dream.summary || "(keine)"}
+Personen: ${dream.people.join(", ") || "keine"}
+Orte: ${dream.places.join(", ") || "keine"}
+Gefühle: ${dream.feelings.join(", ") || "keine"}
+Seltsames: ${dream.oddities.join(", ") || "keines"}
+Luzid: ${dream.lucid ? "ja" : "nein"}
+</traum>`;
+}
+
+/** A speculative reading of a dream, written only when asked for. */
+export async function interpret(dream: Dream, days: DayContext): Promise<string> {
+  if (mock) {
+    return "Vielleicht zeigt das Wasser im Flur etwas, das sich gerade in deinen Alltag drängt. Das ist nur ein Gedanke.\n\nWas in deinem Leben steht gerade vor der Tür?";
+  }
+  const context = [
+    dreamText(dream),
+    `<erzaehlung>\n${dream.transcript}\n</erzaehlung>`,
+    days.intention ? `<absicht_vom_abend>\n${days.intention}\n</absicht_vom_abend>` : "",
+    days.dayNotes.length > 0
+      ? `<tagesrueckblicke>\n${days.dayNotes.map(({ date, note }) => `${formatDate(date)}: ${note}`).join("\n")}\n</tagesrueckblicke>`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  const response = await claude().beta.messages.create({
+    model: ENTRY_MODEL,
+    max_tokens: 8000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium" },
+    system: INTERPRET_SYSTEM,
+    messages: [{ role: "user", content: context }],
+  });
+  recordUsage({
+    service: "Claude",
+    model: response.model,
+    input: response.usage.input_tokens,
+    output: response.usage.output_tokens,
+  });
+  const text = response.content
+    .flatMap((block) => (block.type === "text" ? [block.text] : []))
+    .join("")
+    .trim();
+  if (response.stop_reason === "refusal" || !text) {
+    throw new HttpError(502, "Zu diesem Traum konnte gerade keine Deutung geschrieben werden.");
+  }
+  return text;
+}
+
+// --- Picture description for older entries -----------------------------------
+
+const PictureSchema = z.object({ bild: z.string() });
+
+/** Describes a dream's core scene for the drawing, without names. */
+export async function describeScene(dream: Dream): Promise<string> {
+  if (mock) return "Ein Haus am Meer, in dessen Flur das Wasser steht. Zwei Gestalten sehen zu.";
+  const response = await claude().messages.parse({
+    model: FOLLOW_UP_MODEL,
+    max_tokens: 2000,
+    output_config: { effort: "low", format: zodOutputFormat(PictureSchema) },
+    system: `Du beschreibst die Kernszene eines Traums für eine Zeichnung: ein bis zwei Sätze, höchstens vierzig Wörter.
+Beschreibe nur, was zu sehen ist: Ort, Gestalten, das Seltsame. Die Beschreibung verlässt das private Tagebuch, deshalb enthält sie keine Namen und keine Verwandtschaft ("eine Frau" statt "Mama"), keine Gefühle und keine Angaben zum Zeichenstil.`,
+    messages: [{ role: "user", content: dreamText(dream) }],
+  });
+  recordUsage({
+    service: "Claude",
+    model: FOLLOW_UP_MODEL,
+    input: response.usage.input_tokens,
+    output: response.usage.output_tokens,
+  });
+  return response.parsed_output?.bild.trim() ?? "";
+}
+
+// --- Evening: the sentence to fall asleep with -------------------------------
+
+const IntentionSchema = z.object({ satz: z.string() });
+
+/** Turns what the person wants to dream about into one sentence to repeat. */
+export async function intentionSentence(wish: string): Promise<string> {
+  if (mock) return "Heute Nacht fliege ich über das Meer.";
+  const response = await claude().messages.parse({
+    model: FOLLOW_UP_MODEL,
+    max_tokens: 2000,
+    output_config: { effort: "low", format: zodOutputFormat(IntentionSchema) },
+    system: `Jemand liegt abends im Bett und sagt, wovon er oder sie heute Nacht träumen möchte. Der Text stammt aus einer Spracherkennung und kann Hörfehler enthalten.
+
+Formuliere daraus genau einen Satz, den sich die Person beim Einschlafen vorsagen kann:
+- in der Ich-Form und in der Gegenwart, beginnend mit "Heute Nacht"
+- höchstens zwölf Wörter, bildhaft und konkret
+- als das, was geschieht, nicht als das, was nicht geschehen soll
+- nah an den eigenen Worten der Person, ohne etwas hinzuzudichten
+Beispiel: "Heute Nacht fliege ich über das Meer."`,
+    messages: [{ role: "user", content: `<wunsch>\n${wish}\n</wunsch>` }],
+  });
+  recordUsage({
+    service: "Claude",
+    model: FOLLOW_UP_MODEL,
+    input: response.usage.input_tokens,
+    output: response.usage.output_tokens,
+  });
+  return response.parsed_output?.satz.trim() ?? "";
+}
+
+// --- Weekly review ---------------------------------------------------------
+
+export type WeekFacts = {
+  dreams: Dream[];
+  nights: Night[];
+  /** How many dreams the week before held, for comparison. */
+  dreamsBefore: number;
+  newSigns: string[];
+  recurringSigns: string[];
+};
+
+const WEEK_SYSTEM = `Du führst mit jemandem einen kurzen Wochenrückblick auf sein privates Traumtagebuch. Das Gespräch dauert zwei bis drei Minuten und wird vorgelesen, schreibe also so, wie man spricht: kurze Sätze, per Du, kein Aufzählungston.
+
+Das Tagebuch hat zwei Ziele: sich besser an Träume zu erinnern und luzide Träume zu üben. Wiederkehrende Personen, Orte und seltsame Dinge heißen Traumzeichen; wer sie kennt, bemerkt eher, dass er träumt. Die Nachtübung ist kurzes Aufwachen nach etwa fünf Stunden Schlaf mit einer geführten Übung (MILD oder SSILD).
+
+Du bekommst die Träume der Woche, die Nächte und die bereits ausgezählten Traumzeichen. Halte dich an diese Angaben und zähle nichts selbst neu.`;
+
+const WeekSchema = z.object({
+  zusammenfassung: z.string(),
+  nachtuebung: z.string(),
+  frage: z.string(),
+});
+
+function weekText(facts: WeekFacts): string {
+  const nights = facts.nights
+    .map(
+      (night) =>
+        `${formatDate(night.date)}: Traum erinnert ${night.remembered === null ? "unbekannt" : night.remembered ? "ja" : "nein"}, Nachtübung ${night.exercise || "keine"}${
+          night.backAsleepQuickly === null ? "" : `, schnell wieder eingeschlafen ${night.backAsleepQuickly ? "ja" : "nein"}`
+        }${night.intention ? `, Absicht: ${night.intention}` : ""}`,
+    )
+    .join("\n");
+  return `<traeume anzahl="${facts.dreams.length}" vorwoche="${facts.dreamsBefore}">
+${facts.dreams.map(dreamText).join("\n")}
+</traeume>
+
+<naechte>
+${nights || "keine Angaben"}
+</naechte>
+
+<traumzeichen>
+Neu in dieser Woche: ${facts.newSigns.join(", ") || "keine"}
+Wiederkehrend (schon früher gesehen): ${facts.recurringSigns.join(", ") || "keine"}
+</traumzeichen>`;
+}
+
+export type WeekOpening = { summary: string; exercise: string; question: string };
+
+/** The first half of the weekly review: summary, night practice, one question. */
+export async function weekOpening(facts: WeekFacts): Promise<WeekOpening> {
+  if (mock) {
+    return {
+      summary: "Diese Woche hast du einen Traum festgehalten. Es ging ums Meer, und das Wasser kam bis in den Flur.",
+      exercise: "Eine Nachtübung gab es diese Woche nicht, deshalb lässt sich noch nichts vergleichen.",
+      question: "Welcher Moment aus den Träumen dieser Woche ist dir am stärksten geblieben?",
+    };
+  }
+  const response = await claude().beta.messages.parse({
+    model: ENTRY_MODEL,
+    max_tokens: 8000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: betaZodOutputFormat(WeekSchema) },
+    system: `${WEEK_SYSTEM}
+
+Schreibe den Auftakt des Rückblicks:
+- zusammenfassung: drei bis fünf Sätze über die Träume der Woche. Was kam vor, was zieht sich durch, wie viele waren es im Vergleich zur Vorwoche. Nenne die neuen und die wiederkehrenden Traumzeichen beim Namen, genau so geschrieben wie angegeben. Keine Deutung.
+- nachtuebung: ein bis zwei Sätze, die Nächte mit und ohne Nachtübung vergleichen (Erinnerung, Klarheit, luzide Träume). Gab es keine Nachtübung oder zu wenige Nächte für einen Vergleich, sag das schlicht, ohne zu drängen.
+- frage: genau eine offene Frage an die Person, die sie in ein, zwei Sätzen mündlich beantworten kann und die an etwas Konkretes aus dieser Woche anknüpft.`,
+    messages: [{ role: "user", content: weekText(facts) }],
+  });
+  recordUsage({
+    service: "Claude",
+    model: response.model,
+    input: response.usage.input_tokens,
+    output: response.usage.output_tokens,
+  });
+  const result = response.parsed_output;
+  if (response.stop_reason === "refusal" || !result) {
+    throw new HttpError(502, "Der Wochenrückblick konnte gerade nicht geschrieben werden.");
+  }
+  return {
+    summary: result.zusammenfassung.trim(),
+    exercise: result.nachtuebung.trim(),
+    question: result.frage.trim(),
+  };
+}
+
+const WeekEndSchema = z.object({ abschluss: z.string(), traumzeichen: z.string() });
+
+export type WeekEnding = { closing: string; nextSign: string };
+
+/** The second half: a reply to the person's answer and a dream sign for next week. */
+export async function weekEnding(
+  facts: WeekFacts,
+  opening: WeekOpening,
+  answer: string,
+  /** Signs to choose from, the most frequent first. */
+  candidates: string[],
+): Promise<WeekEnding> {
+  if (mock) {
+    return {
+      closing: "Danke, das passt gut zu dem Wasser im Flur. Achte nächste Woche auf Wasser im Flur.",
+      nextSign: candidates[0] ?? "Wasser im Flur",
+    };
+  }
+  const response = await claude().beta.messages.parse({
+    model: ENTRY_MODEL,
+    max_tokens: 8000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    output_config: { effort: "medium", format: betaZodOutputFormat(WeekEndSchema) },
+    system: `${WEEK_SYSTEM}
+
+Der Auftakt ist schon gesprochen, die Person hat auf deine Frage geantwortet. Schreibe den Abschluss:
+- traumzeichen: ein Traumzeichen, auf das die Person nächste Woche achten kann. Wähle eines aus der Liste der Kandidaten und schreibe es genau so, wie es dort steht. Bevorzuge, was oft vorkommt und im Traum leicht zu bemerken ist; die Antwort der Person darf die Wahl lenken. Ist die Liste leer, bleibt das Feld leer.
+- abschluss: zwei bis drei Sätze. Geh kurz auf die Antwort ein, ohne sie zu deuten oder zu bewerten, und schließe mit dem Vorschlag, nächste Woche auf dieses Traumzeichen zu achten. Blieb die Antwort leer, lass den ersten Teil weg.`,
+    messages: [
+      {
+        role: "user",
+        content: `${weekText(facts)}
+
+<auftakt>
+${opening.summary}
+${opening.exercise}
+</auftakt>
+
+<frage>
+${opening.question}
+</frage>
+
+<antwort>
+${answer || "(keine Antwort)"}
+</antwort>
+
+<kandidaten>
+${candidates.join(", ") || "(keine)"}
+</kandidaten>`,
+      },
+    ],
+  });
+  recordUsage({
+    service: "Claude",
+    model: response.model,
+    input: response.usage.input_tokens,
+    output: response.usage.output_tokens,
+  });
+  const result = response.parsed_output;
+  if (response.stop_reason === "refusal" || !result) {
+    throw new HttpError(502, "Der Wochenrückblick konnte gerade nicht abgeschlossen werden.");
+  }
+  return { closing: result.abschluss.trim(), nextSign: result.traumzeichen.trim() };
 }

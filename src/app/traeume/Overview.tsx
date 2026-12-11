@@ -1,21 +1,36 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { DreamCard } from "@/components/DreamCard";
 import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
-import type { Dream } from "@/lib/dream";
+import { isNightNote, localDate, shiftDate, type Dream, type Night } from "@/lib/dream";
 import { dreamsPerWeek, tagsOf, topSigns } from "@/lib/stats";
 import styles from "./Overview.module.css";
 
 const WEEKS = 6;
+const DAYS = 30;
+
+/** Of the nights with a record in the last 30 days: how many left a dream behind. */
+function recall(nights: Night[]): { remembered: number; of: number } | null {
+  if (nights.length === 0) return null;
+  const from = shiftDate(localDate(), -DAYS);
+  const known = nights.filter((night) => night.date >= from && night.remembered !== null);
+  if (known.length < 3) return null;
+  return { remembered: known.filter((night) => night.remembered).length, of: known.length };
+}
 
 type State = { name: "loading" } | { name: "failed"; message: string } | { name: "ready"; dreams: Dream[] };
 
 export function Overview() {
   const [state, setState] = useState<State>({ name: "loading" });
   const [tag, setTag] = useState<string | null>(null);
+  const [nights, setNights] = useState<Night[]>([]);
 
   useEffect(() => {
+    // The recall rate is an extra; the page works without it.
+    getJson<{ nights: Night[] }>("/api/nights")
+      .then((result) => setNights(result.nights))
+      .catch(() => undefined);
     getJson<{ dreams: Dream[] }>("/api/dreams")
       .then(({ dreams }) => setState({ name: "ready", dreams }))
       .catch((error) => {
@@ -31,8 +46,13 @@ export function Overview() {
   }, []);
 
   const dreams = state.name === "ready" ? state.dreams : null;
-  const weeks = useMemo(() => (dreams ? dreamsPerWeek(dreams, WEEKS) : []), [dreams]);
-  const signs = useMemo(() => (dreams ? topSigns(dreams, 30, 8) : []), [dreams]);
+  // A whispered note alone is not yet a remembered dream.
+  // Nothing is counted before the data is there: the page shell holds no dates.
+  const told = useMemo(() => dreams?.filter((dream) => !isNightNote(dream)) ?? null, [dreams]);
+  const weeks = useMemo(() => (told ? dreamsPerWeek(told, WEEKS) : []), [told]);
+  const signs = useMemo(() => (told ? topSigns(told, DAYS, 8) : []), [told]);
+  const rate = useMemo(() => recall(nights), [nights]);
+  const brightest = Math.max(2, ...signs.map((sign) => sign.count));
   const shown = useMemo(
     () => (dreams ?? []).filter((dream) => !tag || tagsOf(dream).includes(tag)),
     [dreams, tag],
@@ -78,7 +98,18 @@ export function Overview() {
                 </div>
               ))}
             </div>
-            <p className="dim small">Erinnerte Träume in den letzten {WEEKS} Wochen</p>
+            <p className="dim small">
+              Erinnerte Träume in den letzten {WEEKS} Wochen
+              {rate && (
+                <>
+                  <br />
+                  In {rate.remembered} von {rate.of} Nächten der letzten {DAYS} Tage hast du dich erinnert.
+                </>
+              )}
+            </p>
+            <a href="/woche" className="btn glass btn-wide">
+              Wochenrückblick
+            </a>
           </section>
 
           {signs.length > 0 && (
@@ -93,6 +124,11 @@ export function Overview() {
                     aria-pressed={tag === sign.name}
                     onClick={() => toggle(sign.name)}
                   >
+                    <span
+                      className={styles.star}
+                      style={{ "--shine": (sign.count - 1) / (brightest - 1) } as CSSProperties}
+                      aria-hidden="true"
+                    />
                     {sign.name} <span className={styles.times}>{sign.count}×</span>
                   </button>
                 ))}
@@ -116,6 +152,7 @@ export function Overview() {
                 key={dream.id}
                 dream={dream}
                 href={`/traum?id=${dream.id}`}
+                thumb
                 onTag={toggle}
                 activeTag={tag}
               />

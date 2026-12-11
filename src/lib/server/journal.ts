@@ -1,9 +1,12 @@
 import "server-only";
-import type { Dream, Night } from "@/lib/dream";
-import { appendRow, readRows, updateRow, type Row, type StoredRow } from "./tables";
+import { isNightNote, type Dream, type Night, type Week } from "@/lib/dream";
+import { countSigns } from "@/lib/stats";
+import { appendRow, readRows, replaceRows, updateRow, type Row, type StoredRow } from "./tables";
 
 const DREAMS = "Träume";
 const NIGHTS = "Nächte";
+const SIGNS = "Traumzeichen";
+const WEEKS = "Wochen";
 
 const DREAM_COLUMNS = [
   "ID",
@@ -20,6 +23,8 @@ const DREAM_COLUMNS = [
   "Luzid",
   "Deutung",
   "Bild-Link",
+  "Bildbeschreibung",
+  "Bezug",
   "Erstellt",
 ] as const;
 
@@ -32,6 +37,21 @@ const NIGHT_COLUMNS = [
   "Wiedereinschlafen unter 10 Minuten",
 ] as const;
 
+const SIGN_COLUMNS = ["Name", "Art", "Anzahl", "Zuletzt gesehen"] as const;
+
+const WEEK_COLUMNS = [
+  "Woche",
+  "Zusammenfassung",
+  "Neue Traumzeichen",
+  "Wiederkehrende Traumzeichen",
+  "Nachtübung",
+  "Frage",
+  "Antwort",
+  "Abschluss",
+  "Traumzeichen für nächste Woche",
+  "Erstellt",
+] as const;
+
 const list = (cell: string) =>
   cell
     .split(/[,;]/)
@@ -39,6 +59,8 @@ const list = (cell: string) =>
     .filter(Boolean);
 const yesNo = (value: boolean | null) => (value === null ? "" : value ? "ja" : "nein");
 const fromYesNo = (cell: string) => (cell === "ja" ? true : cell === "nein" ? false : null);
+
+// --- Dreams ----------------------------------------------------------------
 
 function dreamToRow(dream: Dream): Row {
   return {
@@ -56,6 +78,8 @@ function dreamToRow(dream: Dream): Row {
     Luzid: yesNo(dream.lucid),
     Deutung: dream.interpretation,
     "Bild-Link": dream.imageUrl,
+    Bildbeschreibung: dream.imagePrompt,
+    Bezug: dream.relation,
     Erstellt: dream.createdAt,
   };
 }
@@ -78,8 +102,13 @@ function rowToDream({ values }: StoredRow): Dream {
     lucid: fromYesNo(values.Luzid),
     interpretation: values.Deutung,
     imageUrl: values["Bild-Link"],
+    imagePrompt: values.Bildbeschreibung,
+    relation: values.Bezug,
   };
 }
+
+const newestFirst = (a: Dream, b: Dream) =>
+  b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
 
 /** All dreams, newest first. Rows without an ID were not written by the app. */
 export async function listDreams(): Promise<Dream[]> {
@@ -87,19 +116,96 @@ export async function listDreams(): Promise<Dream[]> {
   return rows
     .filter((row) => row.values.ID)
     .map(rowToDream)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+    .sort(newestFirst);
+}
+
+export async function findDream(id: string): Promise<Dream | null> {
+  return (await listDreams()).find((dream) => dream.id === id) ?? null;
 }
 
 /**
- * Stores a dream. Saving the same ID again updates the row instead of adding a
- * second one, so a retry after a dropped connection cannot duplicate an entry.
+ * Stores a dream and returns it as stored.
+ *
+ * Saving the same ID again updates the row instead of adding a second one, so
+ * a retry after a dropped connection cannot duplicate an entry. With
+ * `takeNightNote`, a note whispered during that night becomes part of this
+ * dream: its row is completed rather than a second one written.
  */
-export async function saveDream(dream: Dream): Promise<void> {
+export async function saveDream(dream: Dream, options: { takeNightNote?: boolean } = {}): Promise<Dream> {
   const rows = await readRows(DREAMS, DREAM_COLUMNS);
-  const existing = rows.find((row) => row.values.ID === dream.id);
-  if (existing) await updateRow(DREAMS, DREAM_COLUMNS, existing, dreamToRow(dream));
-  else await appendRow(DREAMS, DREAM_COLUMNS, dreamToRow(dream));
+  const existing =
+    rows.find((row) => row.values.ID === dream.id) ??
+    (options.takeNightNote
+      ? rows.find((row) => row.values.Datum === dream.date && isNightNote(rowToDream(row)))
+      : undefined);
+  if (!existing) {
+    await appendRow(DREAMS, DREAM_COLUMNS, dreamToRow(dream));
+    return dream;
+  }
+  // What only the stored row knows must survive a retry of the same save.
+  const before = rowToDream(existing);
+  const merged: Dream = {
+    ...dream,
+    nightNote: dream.nightNote || before.nightNote,
+    interpretation: dream.interpretation || before.interpretation,
+    imageUrl: dream.imageUrl || before.imageUrl,
+    imagePrompt: dream.imagePrompt || before.imagePrompt,
+  };
+  await updateRow(DREAMS, DREAM_COLUMNS, existing, dreamToRow(merged));
+  return merged;
 }
+
+/** Changes some fields of a stored dream. Null when there is no such dream. */
+export async function updateDream(id: string, changes: Partial<Dream>): Promise<Dream | null> {
+  const rows = await readRows(DREAMS, DREAM_COLUMNS);
+  const existing = rows.find((row) => row.values.ID === id);
+  if (!existing) return null;
+  const dream = { ...rowToDream(existing), ...changes, id };
+  await updateRow(DREAMS, DREAM_COLUMNS, existing, dreamToRow(dream));
+  return dream;
+}
+
+/**
+ * Keeps a few words whispered during the night until the morning. All notes of
+ * one night share a row. Sending the same words twice changes nothing.
+ */
+export async function addNightNote(input: { id: string; date: string; text: string }): Promise<Dream> {
+  const rows = await readRows(DREAMS, DREAM_COLUMNS);
+  const open = rows.find((row) => row.values.Datum === input.date && isNightNote(rowToDream(row)));
+  if (open) {
+    const dream = rowToDream(open);
+    if (dream.nightNote.includes(input.text)) return dream;
+    dream.nightNote = `${dream.nightNote}\n${input.text}`;
+    await updateRow(DREAMS, DREAM_COLUMNS, open, dreamToRow(dream));
+    return dream;
+  }
+  const dream: Dream = {
+    id: input.id,
+    date: input.date,
+    createdAt: new Date().toISOString(),
+    title: "",
+    summary: "",
+    transcript: "",
+    nightNote: input.text,
+    people: [],
+    places: [],
+    feelings: [],
+    oddities: [],
+    clarity: null,
+    lucid: null,
+    interpretation: "",
+    imageUrl: "",
+    imagePrompt: "",
+    relation: "",
+  };
+  // The same recording may arrive twice after a dropped connection.
+  if (!rows.some((row) => row.values.ID === input.id)) {
+    await appendRow(DREAMS, DREAM_COLUMNS, dreamToRow(dream));
+  }
+  return dream;
+}
+
+// --- Nights ----------------------------------------------------------------
 
 function rowToNight({ values }: StoredRow): Night {
   const exercise = values["Nachtübung"];
@@ -118,16 +224,97 @@ export async function listNights(): Promise<Night[]> {
   return rows.filter((row) => row.values.Datum).map(rowToNight);
 }
 
+export type NightChanges = Partial<Omit<Night, "date">>;
+
 /**
- * Notes whether a dream was remembered for a night. A "yes" is never
- * overwritten by a later "no": one remembered dream settles the night.
+ * Notes something about a night; what is not named keeps its value. A
+ * remembered dream is never overwritten by a later "no": one dream settles it.
  */
-export async function markNight(date: string, remembered: boolean): Promise<void> {
+export async function setNight(date: string, changes: NightChanges): Promise<void> {
   const rows = await readRows(NIGHTS, NIGHT_COLUMNS);
   const existing = rows.find((row) => row.values.Datum === date);
-  if (!existing) {
-    await appendRow(NIGHTS, NIGHT_COLUMNS, { Datum: date, "Traum erinnert": yesNo(remembered) });
-  } else if (existing.values["Traum erinnert"] !== "ja") {
-    await updateRow(NIGHTS, NIGHT_COLUMNS, existing, { "Traum erinnert": yesNo(remembered) });
+
+  const cells: Row = {};
+  if (changes.remembered !== undefined && changes.remembered !== null) {
+    if (changes.remembered || existing?.values["Traum erinnert"] !== "ja") {
+      cells["Traum erinnert"] = yesNo(changes.remembered);
+    }
   }
+  if (changes.intention !== undefined) cells["Absicht vom Abend"] = changes.intention;
+  if (changes.dayNote !== undefined) cells["Tagesrückblick"] = changes.dayNote;
+  if (changes.exercise !== undefined) cells["Nachtübung"] = changes.exercise;
+  if (changes.backAsleepQuickly !== undefined) {
+    cells["Wiedereinschlafen unter 10 Minuten"] = yesNo(changes.backAsleepQuickly);
+  }
+
+  if (!existing) await appendRow(NIGHTS, NIGHT_COLUMNS, { Datum: date, ...cells });
+  else if (Object.entries(cells).some(([column, cell]) => existing.values[column] !== cell)) {
+    await updateRow(NIGHTS, NIGHT_COLUMNS, existing, cells);
+  }
+}
+
+export const markNight = (date: string, remembered: boolean) => setNight(date, { remembered });
+
+// --- Dream signs -----------------------------------------------------------
+
+/** Rewrites the sheet of dream signs from the dreams, so nobody has to keep it. */
+export async function rewriteSigns(dreams: Dream[]): Promise<void> {
+  await replaceRows(
+    SIGNS,
+    SIGN_COLUMNS,
+    countSigns(dreams).map((sign) => ({
+      Name: sign.name,
+      Art: sign.kind,
+      Anzahl: String(sign.count),
+      "Zuletzt gesehen": sign.lastSeen,
+    })),
+  );
+}
+
+// --- Weekly reviews --------------------------------------------------------
+
+function weekToRow(week: Week): Row {
+  return {
+    Woche: week.start,
+    Zusammenfassung: week.summary,
+    "Neue Traumzeichen": week.newSigns.join(", "),
+    "Wiederkehrende Traumzeichen": week.recurringSigns.join(", "),
+    Nachtübung: week.exercise,
+    Frage: week.question,
+    Antwort: week.answer,
+    Abschluss: week.closing,
+    "Traumzeichen für nächste Woche": week.nextSign,
+    Erstellt: week.createdAt,
+  };
+}
+
+function rowToWeek({ values }: StoredRow): Week {
+  return {
+    start: values.Woche,
+    summary: values.Zusammenfassung,
+    newSigns: list(values["Neue Traumzeichen"]),
+    recurringSigns: list(values["Wiederkehrende Traumzeichen"]),
+    exercise: values["Nachtübung"],
+    question: values.Frage,
+    answer: values.Antwort,
+    closing: values.Abschluss,
+    nextSign: values["Traumzeichen für nächste Woche"],
+    createdAt: values.Erstellt,
+  };
+}
+
+/** All weekly reviews, newest first. */
+export async function listWeeks(): Promise<Week[]> {
+  const rows = await readRows(WEEKS, WEEK_COLUMNS);
+  return rows
+    .filter((row) => row.values.Woche)
+    .map(rowToWeek)
+    .sort((a, b) => b.start.localeCompare(a.start));
+}
+
+export async function saveWeek(week: Week): Promise<void> {
+  const rows = await readRows(WEEKS, WEEK_COLUMNS);
+  const existing = rows.find((row) => row.values.Woche === week.start);
+  if (existing) await updateRow(WEEKS, WEEK_COLUMNS, existing, weekToRow(week));
+  else await appendRow(WEEKS, WEEK_COLUMNS, weekToRow(week));
 }

@@ -1,6 +1,10 @@
 import styles from "./Sky.module.css";
 
-export type Mode = "morgen" | "standard";
+/**
+ * How bright the sky is. Brighter in the morning, dimmed in the evening, and
+ * for night practice and whispering almost black with a few very faint stars.
+ */
+export type SkyMode = "morgen" | "standard" | "abend" | "nacht";
 
 // A fixed scatter of stars: [left %, top %, size px, twinkle seconds].
 // Fixed values keep server and browser output identical.
@@ -12,7 +16,7 @@ const STARS: [number, number, number, number][] = [
 ];
 
 /** The night sky behind every screen: gradient plus a few slowly twinkling stars. */
-export function Sky({ mode = "standard" }: { mode?: Mode }) {
+export function Sky({ mode = "standard" }: { mode?: SkyMode }) {
   return (
     <div className={styles.sky} data-mode={mode} aria-hidden="true">
       {STARS.map(([left, top, size, seconds], index) => (

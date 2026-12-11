@@ -1,11 +1,11 @@
-import { Sky } from "@/components/Sky";
 import { Splash } from "@/components/Splash";
+import { TimedSky } from "@/components/TimedSky";
 import { Home } from "./Home";
 
 export default function Page() {
   return (
     <>
-      <Sky />
+      <TimedSky />
       <Splash />
       <Home />
     </>

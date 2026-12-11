@@ -1,18 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import { BackAsleep } from "@/components/BackAsleep";
 import { DreamCard } from "@/components/DreamCard";
+import { DreamPicture } from "@/components/DreamPicture";
+import { Ear } from "@/components/Ear";
+import { Interpretation } from "@/components/Interpretation";
 import { Logo } from "@/components/Logo";
-import { ApiError, goToSignIn, postJson } from "@/lib/client/api";
-import { audioMode, chime, loadSpeech, play, unlockAudio } from "@/lib/client/audio";
+import stage from "@/components/Stage.module.css";
+import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { audioMode, chime, unlockAudio } from "@/lib/client/audio";
 import { saveDream, transcribeAll, type SavedDream } from "@/lib/client/dreams";
 import { enqueue, removeDream } from "@/lib/client/queue";
 import { keepAwake, Recorder, recordingSupported } from "@/lib/client/recorder";
+import { cachedSettings, currentSettings } from "@/lib/client/settings";
+import { openVoice, type Voice } from "@/lib/client/voice";
+import { clip } from "@/lib/clips";
 import { localDate, type FollowUp } from "@/lib/dream";
-import styles from "./Morning.module.css";
 
 type Phase =
   | { name: "intro" }
+  /** The announcement is read aloud; recording starts when it has finished. */
+  | { name: "briefing" }
   /** The app reads a question aloud; recording starts when it has finished. */
   | { name: "asking"; question: string }
   /** Recording. `question` is null while the dream itself is being told. */
@@ -25,11 +34,16 @@ type Phase =
   | { name: "silence" }
   | { name: "blocked"; message: string };
 
+/** What the night left for the morning. */
+type Context = { nightNote: string; intention: string; askBackAsleep: boolean };
+const NO_CONTEXT: Context = { nightNote: "", intention: "", askBackAsleep: false };
+
 /** One conversation: everything that must survive between taps. */
 type Session = {
   dreamId: string;
   date: string;
   recorder: Recorder;
+  voice: Voice;
   /** Pieces of the recording in progress. */
   pieces: Blob[];
   order: number;
@@ -38,51 +52,40 @@ type Session = {
   transcript: string;
   followUps: FollowUp[];
   release: () => void;
-  /** Cuts the spoken question short, while one is playing. */
+  /** Cuts short what the app is saying, while it speaks. */
   hush: (() => void) | null;
 };
 
-/**
- * Shows that the microphone hears something: a glow behind the dreamcatcher
- * that follows the voice. The level is written straight to the element, so
- * sixty readings a second do not re-render the page.
- */
-function Ear({ level, active, children }: { level: () => number; active: boolean; children: ReactNode }) {
-  const element = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const target = element.current;
-    if (!target || !active) return;
-    let shown = 0;
-    let frame = requestAnimationFrame(function follow() {
-      const heard = level();
-      // Rise at once, fall slowly: the glow should not flicker between words.
-      shown += (heard - shown) * (heard > shown ? 0.55 : 0.1);
-      target.style.setProperty("--level", shown.toFixed(3));
-      frame = requestAnimationFrame(follow);
-    });
-    return () => {
-      cancelAnimationFrame(frame);
-      target.style.setProperty("--level", "0");
-    };
-  }, [active, level]);
-
-  return (
-    <span className={styles.ear} data-active={active} ref={element}>
-      <span className={styles.halo} />
-      <span className={styles.breath} />
-      {children}
-    </span>
-  );
-}
-
 export function Morning() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
+  const [context, setContext] = useState<Context>(NO_CONTEXT);
+  const [briefingMissing, setBriefingMissing] = useState(false);
   const session = useRef<Session | null>(null);
   const phaseRef = useRef(phase);
   useEffect(() => {
     phaseRef.current = phase;
   }, [phase]);
+  const contextRef = useRef(context);
+  useEffect(() => {
+    contextRef.current = context;
+  }, [context]);
   const [level] = useState(() => () => session.current?.recorder.level() ?? 0);
+
+  // What the night left behind. Without a connection the morning works without it.
+  useEffect(() => {
+    getJson<Context>(`/api/morning/context?date=${localDate()}`)
+      .then(setContext)
+      .catch((error) => {
+        if (error instanceof ApiError && error.unauthenticated) goToSignIn();
+      });
+    void currentSettings().then(async (settings) => {
+      if (!settings.speech.morgen || !settings.briefing || !settings.voiceId) return;
+      const overview = await getJson<{ clips: { id: string; version: string | null }[] }>("/api/clips").catch(
+        () => null,
+      );
+      setBriefingMissing(Boolean(overview) && !overview!.clips.find((entry) => entry.id === "morgenansage")?.version);
+    });
+  }, []);
 
   function record(current: Session, question: string | null) {
     current.pieces = [];
@@ -94,6 +97,7 @@ export function Morning() {
           date: current.date,
           order: current.order++,
           question: question ?? "",
+          source: "morgen",
           audio,
         }),
       );
@@ -117,18 +121,20 @@ export function Morning() {
   }
 
   /**
-   * Puts a question to the person: read aloud if a voice is set up, otherwise
-   * shown with a tone. Recording starts only afterwards, so the app's own
-   * voice does not end up in the answer.
+   * Says something and then starts recording, so the app's own voice does not
+   * end up in the recording. `speech` is null when there is nothing to play;
+   * a tone then marks the start instead.
    */
-  async function ask(current: Session, question: string) {
-    const speech = await loadSpeech(question);
-    if (session.current !== current) return;
+  async function sayThenRecord(
+    current: Session,
+    speaking: Phase,
+    question: string | null,
+    speech: Awaited<ReturnType<Voice["clip"]>>,
+  ) {
     if (speech) {
-      setPhase({ name: "asking", question });
-      const playing = play(speech);
-      current.hush = playing.stop;
-      await playing.done;
+      setPhase(speaking);
+      current.hush = speech.stop;
+      await speech.done;
       current.hush = null;
       if (session.current !== current) return;
     }
@@ -138,7 +144,8 @@ export function Morning() {
       return setPhase({ name: "listening", question, paused: true });
     }
     record(current, question);
-    if (!speech) chime("listen");
+    // After a question the voice itself was the signal; otherwise a tone is.
+    if (!speech || question === null) chime("listen");
     setPhase({ name: "listening", question, paused: false });
   }
 
@@ -157,10 +164,12 @@ export function Morning() {
         message: "Ohne Mikrofon geht es nicht. Bitte erlaube den Zugriff in den Einstellungen.",
       });
     }
+    const settings = cachedSettings();
     const current: Session = {
       dreamId: crypto.randomUUID(),
       date: localDate(),
       recorder,
+      voice: openVoice("morgen", settings, settings.briefing ? ["morgenansage"] : []),
       pieces: [],
       order: 0,
       stored: Promise.resolve(),
@@ -170,9 +179,11 @@ export function Morning() {
       hush: null,
     };
     session.current = current;
-    record(current, null);
-    chime("listen");
-    setPhase({ name: "listening", question: null, paused: false });
+    // The announcement must never delay the recording: if it is not there
+    // almost at once, the morning starts without it.
+    const briefing = settings.briefing ? await current.voice.clip("morgenansage", 1, 2500) : null;
+    if (session.current !== current) return briefing?.stop();
+    await sayThenRecord(current, { name: "briefing" }, null, briefing);
   }
 
   /**
@@ -209,8 +220,13 @@ export function Morning() {
         const { question } = await postJson<{ question: string | null }>("/api/morning/question", {
           transcript: current.transcript,
           followUps: current.followUps,
+          nightNote: contextRef.current.nightNote,
         });
-        if (question) return await ask(current, question);
+        if (question) {
+          const speech = await current.voice.text(question);
+          if (session.current !== current) return speech?.stop();
+          return await sayThenRecord(current, { name: "asking", question }, question, speech);
+        }
       }
 
       setPhase({ name: "writing" });
@@ -220,6 +236,7 @@ export function Morning() {
         date: current.date,
         transcript: current.transcript,
         followUps: current.followUps,
+        source: "morgen",
       });
       await end(current);
       chime("done");
@@ -253,7 +270,7 @@ export function Morning() {
       const current = session.current;
       const now = phaseRef.current;
       if (document.visibilityState !== "hidden" || !current) return;
-      // A question being read is cut short; `ask` then waits in the paused state.
+      // Whatever is being read is cut short; recording then waits in the paused state.
       current.hush?.();
       if (now.name !== "listening" || now.paused) return;
       void current.recorder.stop();
@@ -274,74 +291,103 @@ export function Morning() {
 
   if (phase.name === "intro") {
     return (
-      <main className={`page center ${styles.morning}`}>
-        <div className={`stack fade-in ${styles.guide}`}>
+      <main className={`page center ${stage.screen}`}>
+        <div className={`stack fade-in ${stage.guide}`}>
           <h1>Guten Morgen</h1>
           <p className="dim">
             Bleib liegen und lass die Augen zu. Geh den Traum von hinten nach vorn durch und achte
             darauf, wie er sich angefühlt hat. Auch Bruchstücke zählen.
           </p>
+          {context.nightNote && (
+            <p className={stage.note}>
+              <span className="dim small">Heute Nacht notiert</span>
+              <br />
+              {context.nightNote}
+            </p>
+          )}
+          {context.intention && (
+            <p className={stage.note}>
+              <span className="dim small">Deine Absicht vom Abend</span>
+              <br />
+              {context.intention}
+            </p>
+          )}
         </div>
-        <button className={styles.ring} onClick={begin}>
-          <Logo size="min(62vw, 16rem)" />
-          <span className={styles.ringLabel}>Aufnahme starten</span>
+        <button className={stage.ring} onClick={begin}>
+          <Logo size="min(56vw, 14rem)" />
+          <span className={stage.ringLabel}>Aufnahme starten</span>
         </button>
-        <a href="/" className="btn btn-quiet">
-          Zurück
-        </a>
+        <div className="stack" style={{ alignItems: "center", gap: "0.25rem" }}>
+          {briefingMissing && (
+            <p className="dim small">
+              Die Morgenansage gibt es für deine Stimme noch nicht. Du erzeugst sie im{" "}
+              <a href="/admin">Admin-Bereich</a>.
+            </p>
+          )}
+          <a href="/" className="btn btn-quiet">
+            Zurück
+          </a>
+        </div>
       </main>
     );
   }
 
   if (phase.name === "listening") {
     return (
-      <main className={`page center ${styles.morning}`}>
+      <main className={`page center ${stage.screen}`}>
         <button
-          className={styles.stage}
+          className={stage.stage}
           onClick={() => (phase.paused ? resume() : advance(false))}
           aria-label={phase.paused ? "Weitererzählen" : "Ich bin fertig mit Erzählen"}
         >
           {phase.question ? (
-            <p className={`fade-in ${styles.question}`} aria-live="polite">
+            <p className={`fade-in ${stage.question}`} aria-live="polite">
               {phase.question}
             </p>
           ) : (
-            <p className={`fade-in ${styles.prompt}`}>Erzähl, was dir einfällt.</p>
+            <p className={`fade-in ${stage.prompt}`}>Erzähl, was dir einfällt.</p>
           )}
           <Ear level={level} active={!phase.paused}>
-            <Logo size="min(52vw, 13rem)" weave={phase.paused ? "none" : "loop"} className={styles.earLogo} />
+            <Logo size="min(52vw, 13rem)" weave={phase.paused ? "none" : "loop"} />
           </Ear>
           <p className="dim">
             {phase.paused ? (
               "Pausiert. Tippe, um weiterzuerzählen."
             ) : (
               <>
-                <span className={styles.live}>Ich höre zu</span>
+                <span className={stage.live}>Ich höre zu</span>
                 Tippe, wenn du alles gesagt hast.
               </>
             )}
           </p>
         </button>
-        <button className={`btn glass ${styles.finish}`} onClick={() => advance(true)} disabled={phase.paused}>
-          Fertig
-        </button>
+        <div className={stage.bar}>
+          <button className="btn glass" onClick={() => advance(true)} disabled={phase.paused}>
+            Fertig
+          </button>
+        </div>
       </main>
     );
   }
 
-  if (phase.name === "asking") {
+  if (phase.name === "briefing" || phase.name === "asking") {
+    const briefing = phase.name === "briefing";
     return (
-      <main className={`page center ${styles.morning}`}>
+      <main className={`page center ${stage.screen}`}>
         <button
-          className={styles.stage}
+          className={stage.stage}
           onClick={() => session.current?.hush?.()}
-          aria-label="Frage überspringen und gleich antworten"
+          aria-label={briefing ? "Ansage überspringen und gleich erzählen" : "Frage überspringen und gleich antworten"}
         >
-          <p className={`fade-in ${styles.question}`} aria-live="polite">
-            {phase.question}
-          </p>
-          <Logo size="min(52vw, 13rem)" />
-          <p className="dim">Tippe, um gleich zu antworten.</p>
+          {briefing ? (
+            <p className={`fade-in ${stage.line}`}>{clip("morgenansage").text}</p>
+          ) : (
+            <p className={`fade-in ${stage.question}`} aria-live="polite">
+              {phase.question}
+            </p>
+          )}
+          <Logo size={briefing ? "min(36vw, 9rem)" : "min(52vw, 13rem)"} />
+          <p className="dim">{briefing ? "Tippe, um gleich zu erzählen." : "Tippe, um gleich zu antworten."}</p>
         </button>
       </main>
     );
@@ -349,8 +395,8 @@ export function Morning() {
 
   if (phase.name === "thinking" || phase.name === "writing") {
     return (
-      <main className={`page center ${styles.morning}`} aria-busy="true">
-        <div className={styles.waiting}>
+      <main className={`page center ${stage.screen}`} aria-busy="true">
+        <div className={stage.waiting}>
           <Logo size="min(44vw, 11rem)" weave="loop" />
           <p className="dim" role="status">
             {phase.name === "thinking" ? "Einen Moment …" : "Ich schreibe deinen Eintrag …"}
@@ -361,17 +407,24 @@ export function Morning() {
   }
 
   if (phase.name === "done") {
+    const { saved } = phase;
+    const update = (dream: SavedDream["dream"]) => setPhase({ name: "done", saved: { ...saved, dream } });
     return (
-      <main className={`page ${styles.result}`}>
+      <main className={`page ${stage.result}`}>
         <div className="stack fade-in">
           <p className="dim small">Gespeichert</p>
-          <DreamCard dream={phase.saved.dream} />
-          {!phase.saved.complete && (
+          <DreamCard
+            dream={saved.dream}
+            picture={<DreamPicture dream={saved.dream} drawing={saved.drawing} onDream={update} />}
+          />
+          {!saved.complete && (
             <p className="dim small">
               Der Eintrag konnte noch nicht ausformuliert werden. Was du erzählt hast, ist vollständig
-              gespeichert.
+              gespeichert. In der Übersicht kannst du ihn später ausformulieren lassen.
             </p>
           )}
+          {saved.complete && <Interpretation dream={saved.dream} onDream={update} />}
+          {context.askBackAsleep && <BackAsleep date={saved.dream.date} />}
         </div>
         <div className="stack">
           <a href="/traeume" className="btn btn-primary btn-wide">
@@ -398,8 +451,8 @@ export function Morning() {
         : { title: "Aufnahme nicht möglich", text: phase.message };
 
   return (
-    <main className={`page center ${styles.morning}`}>
-      <div className={`stack fade-in ${styles.guide}`}>
+    <main className={`page center ${stage.screen}`}>
+      <div className={`stack fade-in ${stage.guide}`}>
         <h2>{message.title}</h2>
         <p className="dim">{message.text}</p>
       </div>

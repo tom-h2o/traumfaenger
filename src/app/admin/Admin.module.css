@@ -1,0 +1,93 @@
+.group {
+  border-top: 1px solid var(--glass-edge);
+  padding-top: 0.75rem;
+}
+
+.group summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 2.25rem;
+}
+
+.group[open] summary {
+  margin-bottom: 0.5rem;
+}
+
+.groupName {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.clip {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid var(--glass-edge);
+}
+
+.clip p {
+  margin: 0;
+}
+
+.meter {
+  height: 0.4rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+}
+
+.meter div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--amber);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-dim);
+  text-align: right;
+  padding: 0 0 0.35rem 0.5rem;
+}
+
+.table td {
+  text-align: right;
+  vertical-align: top;
+  padding: 0.5rem 0 0.5rem 0.5rem;
+  border-top: 1px solid var(--glass-edge);
+}
+
+.table th:first-child,
+.table td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+
+.code {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(232, 184, 107, 0.5);
+  background: var(--amber-soft);
+}
+
+.code code {
+  font-size: 1.125rem;
+  letter-spacing: 0.04em;
+  word-break: break-all;
+  user-select: all;
+}

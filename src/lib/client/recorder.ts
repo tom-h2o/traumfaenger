@@ -26,13 +26,19 @@ export class Recorder {
   private segmentDone: Promise<void> = Promise.resolve();
   private meter: Meter | null = null;
 
+  /**
+   * `whisper` leaves the noise filter off: it is made for a normal voice and
+   * tends to swallow whispering along with the noise.
+   */
+  constructor(private options: { whisper?: boolean } = {}) {}
+
   /** Asks for the microphone. Must be called from a tap. */
   async open(): Promise<void> {
     // After the app was in the background, iOS may have ended the old stream.
     const live = this.stream?.getTracks().every((track) => track.readyState === "live");
     if (live) return;
     this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      audio: { echoCancellation: true, noiseSuppression: !this.options.whisper, autoGainControl: true },
     });
     this.meter?.close();
     this.meter = meter(this.stream);

@@ -1,18 +1,27 @@
 import type { Dream, FollowUp } from "@/lib/dream";
 import { postAudio, postJson } from "./api";
-import { queued, removeDream, type QueuedRecording } from "./queue";
+import { queued, removeDream, type QueuedRecording, type RecordingSource } from "./queue";
 
-export const transcribe = async (audio: Blob): Promise<string> =>
-  (await postAudio<{ text: string }>("/api/transcribe", audio)).text;
+/** What a recording holds, so the speech recognition knows what to expect. */
+export type RecordingKind = "traum" | "fluestern" | "satz";
+
+export const transcribe = async (audio: Blob, kind: RecordingKind = "traum"): Promise<string> =>
+  (await postAudio<{ text: string }>(`/api/transcribe?art=${kind}`, audio)).text;
 
 /** Transcribes several pieces in order and joins them into one text. */
-export async function transcribeAll(pieces: Blob[]): Promise<string> {
+export async function transcribeAll(pieces: Blob[], kind: RecordingKind = "traum"): Promise<string> {
   const texts: string[] = [];
-  for (const piece of pieces) texts.push(await transcribe(piece));
+  for (const piece of pieces) texts.push(await transcribe(piece, kind));
   return texts.filter(Boolean).join(" ");
 }
 
-export type SavedDream = { dream: Dream; complete: boolean };
+export type SavedDream = {
+  dream: Dream;
+  /** False when the entry could not be written and only the spoken text was stored. */
+  complete: boolean;
+  /** True while a picture is being drawn in the background. */
+  drawing: boolean;
+};
 
 /** Saves the dream and, once it is safe on the server, clears its recordings. */
 export async function saveDream(input: {
@@ -20,10 +29,17 @@ export async function saveDream(input: {
   date: string;
   transcript: string;
   followUps: FollowUp[];
+  source?: "morgen" | "nacht";
 }): Promise<SavedDream> {
   const saved = await postJson<SavedDream>("/api/dreams", input);
   await removeDream(input.id);
   return saved;
+}
+
+/** Stores a few whispered words for the morning and clears their recordings. */
+export async function saveNightNote(input: { id: string; date: string; text: string }): Promise<void> {
+  await postJson("/api/night-notes", input);
+  await removeDream(input.id);
 }
 
 function groupByDream(recordings: QueuedRecording[]): QueuedRecording[][] {
@@ -34,32 +50,52 @@ function groupByDream(recordings: QueuedRecording[]): QueuedRecording[][] {
   return [...groups.values()];
 }
 
+/** Turns the waiting recordings of one dream or night note into its entry. */
+async function upload(group: QueuedRecording[]): Promise<boolean> {
+  const { dreamId, date } = group[0];
+  const source: RecordingSource = group[0].source ?? "morgen";
+
+  if (source === "fluestern") {
+    const text = await transcribeAll(group.map((recording) => recording.audio), "fluestern");
+    if (text) await saveNightNote({ id: dreamId, date, text });
+    else await removeDream(dreamId);
+    return Boolean(text);
+  }
+
+  const story = group.filter((recording) => !recording.question);
+  const transcript = await transcribeAll(story.map((recording) => recording.audio));
+
+  const followUps: FollowUp[] = [];
+  for (const question of new Set(group.map((r) => r.question).filter(Boolean))) {
+    const pieces = group.filter((recording) => recording.question === question);
+    const answer = await transcribeAll(pieces.map((recording) => recording.audio));
+    if (answer) followUps.push({ question, answer });
+  }
+
+  if (!transcript && followUps.length === 0) {
+    // Nothing audible was recorded; there is no dream to keep.
+    await removeDream(dreamId);
+    return false;
+  }
+  await saveDream({ id: dreamId, date, transcript: transcript || "(nichts verständlich)", followUps, source });
+  return true;
+}
+
 /**
- * Uploads dreams whose recordings are still waiting on this device, for
- * example after a night without a connection. No further questions are asked;
- * the entry is written from what was recorded. Returns how many were saved.
+ * Uploads what still waits on this device, for example after a night without
+ * a connection. No further questions are asked; entries are written from what
+ * was recorded. Returns how many were saved.
  */
-export async function uploadWaitingDreams(): Promise<number> {
+export async function uploadWaiting(): Promise<number> {
   let saved = 0;
   for (const group of groupByDream(await queued())) {
-    const { dreamId, date } = group[0];
-    const story = group.filter((recording) => !recording.question);
-    const transcript = await transcribeAll(story.map((recording) => recording.audio));
-
-    const followUps: FollowUp[] = [];
-    for (const question of new Set(group.map((r) => r.question).filter(Boolean))) {
-      const pieces = group.filter((recording) => recording.question === question);
-      const answer = await transcribeAll(pieces.map((recording) => recording.audio));
-      if (answer) followUps.push({ question, answer });
-    }
-
-    if (!transcript && followUps.length === 0) {
-      // Nothing audible was recorded; there is no dream to keep.
-      await removeDream(dreamId);
-      continue;
-    }
-    await saveDream({ id: dreamId, date, transcript: transcript || "(nichts verständlich)", followUps });
-    saved += 1;
+    if (await upload(group)) saved += 1;
   }
   return saved;
+}
+
+/** Uploads the recordings of one dream or night note right away. */
+export async function uploadOne(dreamId: string): Promise<boolean> {
+  const group = (await queued()).filter((recording) => recording.dreamId === dreamId);
+  return group.length > 0 ? upload(group) : false;
 }

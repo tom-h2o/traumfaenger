@@ -76,6 +76,36 @@ export async function authStatus(): Promise<{ registered: boolean }> {
   return { registered: (await loadState()).passkeys.length > 0 };
 }
 
+// --- Management (signed in only) ---------------------------------------------
+
+export type PasskeyInfo = { id: string; createdAt: string };
+
+export async function listPasskeys(): Promise<PasskeyInfo[]> {
+  return (await loadState()).passkeys.map(({ id, createdAt }) => ({ id, createdAt }));
+}
+
+/** Removes a passkey. The last one stays: without any, nobody could sign in. */
+export async function removePasskey(id: string): Promise<void> {
+  const state = await loadState();
+  if (!state.passkeys.some((passkey) => passkey.id === id)) {
+    throw new HttpError(404, "Diesen Passkey gibt es nicht.");
+  }
+  if (state.passkeys.length === 1) {
+    throw new HttpError(409, "Der letzte Passkey lässt sich nicht entfernen.");
+  }
+  state.passkeys = state.passkeys.filter((passkey) => passkey.id !== id);
+  await saveState(state);
+}
+
+/** Replaces the recovery code. The old one stops working at once. */
+export async function renewRecoveryCode(): Promise<string> {
+  const state = await loadState();
+  const fresh = newRecoveryCode();
+  state.recoveryHash = fresh.hash;
+  await saveState(state);
+  return fresh.code;
+}
+
 const rpId = (origin: string) => new URL(origin).hostname;
 
 /**

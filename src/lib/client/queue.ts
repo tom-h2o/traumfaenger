@@ -4,8 +4,16 @@
  * dropped connection can never cost a dream.
  */
 
+/**
+ * What a recording is: a dream told in the morning, one told during the night
+ * practice, or a few whispered words to pick up in the morning.
+ */
+export type RecordingSource = "morgen" | "nacht" | "fluestern";
+
 export type QueuedRecording = {
   id: string;
+  /** Missing on recordings made before there were several kinds: a morning dream. */
+  source?: RecordingSource;
   /** The dream this recording belongs to. */
   dreamId: string;
   /** Local date of the morning, YYYY-MM-DD. */

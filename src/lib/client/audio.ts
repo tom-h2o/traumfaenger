@@ -4,6 +4,8 @@
  * from one; after that, tones and speech can start on their own.
  */
 
+import type { Mode } from "@/lib/settings";
+
 type AudioSessionType = "auto" | "playback" | "play-and-record";
 
 let context: AudioContext | null = null;
@@ -86,25 +88,46 @@ const SPEECH_TIMEOUT_MS = 8000;
 /** Set once the server says it has no voice, so later questions do not wait. */
 let noVoice = false;
 
-/** Fetches `text` as spoken audio. Null means: show the text only. */
-export async function loadSpeech(text: string): Promise<AudioBuffer | null> {
+async function decode(response: Response): Promise<AudioBuffer | null> {
   const audio = context;
-  if (!audio || noVoice) return null;
+  if (!audio || !response.ok) return null;
+  const bytes = await response.arrayBuffer();
+  // The callback form also works on older Safari versions.
+  return new Promise<AudioBuffer>((resolve, reject) => {
+    void audio.decodeAudioData(bytes, resolve, reject)?.catch?.(() => undefined);
+  });
+}
+
+/** Fetches `text` as spoken audio in the voice of a mode. Null means: show the text only. */
+export async function loadSpeech(
+  text: string,
+  options: { mode?: Mode; voice?: string; speed?: number } = {},
+): Promise<AudioBuffer | null> {
+  if (!context || noVoice) return null;
   try {
     const response = await fetch("/api/speak", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, ...options }),
       signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS),
     });
     if (response.status === 503) noVoice = true;
-    if (!response.ok) return null;
-    const bytes = await response.arrayBuffer();
-    // The callback form also works on older Safari versions.
-    return await new Promise<AudioBuffer>((resolve, reject) => {
-      void audio.decodeAudioData(bytes, resolve, reject)?.catch?.(() => undefined);
+    return await decode(response);
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches one of the fixed texts as audio. `version` names the stored file. */
+export async function loadClip(id: string, version: string): Promise<AudioBuffer | null> {
+  if (!context) return null;
+  try {
+    const response = await fetch(`/api/clips?id=${encodeURIComponent(id)}&v=${encodeURIComponent(version)}`, {
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS),
     });
+    return await decode(response);
   } catch {
     return null;
   }
@@ -112,16 +135,18 @@ export async function loadSpeech(text: string): Promise<AudioBuffer | null> {
 
 export type Playback = { done: Promise<void>; stop: () => void };
 
-/** Plays a buffer. `done` resolves when it has ended or was stopped. */
-export function play(buffer: AudioBuffer): Playback {
+/** Plays a buffer at a loudness from 0 to 1. `done` resolves when it has ended or was stopped. */
+export function play(buffer: AudioBuffer, volume = 1): Playback {
   const audio = context;
   if (!audio) return { done: Promise.resolve(), stop: () => undefined };
   let finish: () => void = () => undefined;
   const done = new Promise<void>((resolve) => (finish = resolve));
   try {
     const source = audio.createBufferSource();
+    const gain = audio.createGain();
+    gain.gain.value = Math.min(1, Math.max(0, volume));
     source.buffer = buffer;
-    source.connect(audio.destination);
+    source.connect(gain).connect(audio.destination);
     source.onended = finish;
     source.start();
     // If the system suspends audio, `ended` may never come; do not wait forever.

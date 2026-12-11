@@ -1,0 +1,45 @@
+.figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.picture,
+.placeholder {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0.9rem;
+  border: 1px solid var(--glass-edge);
+  background: var(--night);
+}
+
+.picture {
+  display: block;
+  object-fit: cover;
+  transition: opacity 0.3s var(--ease);
+}
+
+.picture[data-busy="true"] {
+  opacity: 0.4;
+}
+
+.placeholder {
+  display: grid;
+  place-items: center;
+  color: var(--text-dim);
+  font-size: 0.875rem;
+  animation: wait 2.4s ease-in-out infinite;
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@keyframes wait {
+  50% {
+    opacity: 0.5;
+  }
+}

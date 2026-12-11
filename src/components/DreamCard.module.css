@@ -33,3 +33,20 @@
 .clarityRest {
   color: var(--text-faint);
 }
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.thumb {
+  flex: none;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--glass-edge);
+  object-fit: cover;
+  background: var(--night);
+}

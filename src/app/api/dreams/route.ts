@@ -1,40 +1,34 @@
+import { after } from "next/server";
 import { z } from "zod";
-import type { Dream } from "@/lib/dream";
-import { api, json } from "@/lib/server/api";
-import { writeEntry, type KnownTags } from "@/lib/server/ai";
-import { listDreams, markNight, saveDream } from "@/lib/server/journal";
+import { isNightNote, type Dream } from "@/lib/dream";
+import { api, HttpError, json } from "@/lib/server/api";
+import { draftEntry, fallbackTitle } from "@/lib/server/dreams";
+import { listDreams, listNights, rewriteSigns, saveDream, setNight } from "@/lib/server/journal";
+import { drawPicture } from "@/lib/server/pictures";
+import { loadSettings } from "@/lib/server/settings";
 import { dateSchema, followUpsSchema, parseBody, transcriptSchema } from "@/lib/server/validate";
 
-// Writing the entry can take a while on a long dream.
-export const maxDuration = 120;
+// Writing the entry can take a while on a long dream, and the picture is drawn
+// after the answer has been sent.
+export const maxDuration = 180;
 
-export const GET = api(async () => json({ dreams: await listDreams() }));
+export const GET = api(async ({ request }) => {
+  const id = new URL(request.url).searchParams.get("id");
+  const dreams = await listDreams();
+  if (!id) return json({ dreams });
+  const dream = dreams.find((candidate) => candidate.id === id);
+  if (!dream) throw new HttpError(404, "Dieser Traum wurde nicht gefunden.");
+  return json({ dream });
+});
 
 const Body = z.object({
   id: z.uuid(),
   date: dateSchema,
   transcript: transcriptSchema.min(1),
   followUps: followUpsSchema,
-  nightNote: z.string().max(5000).default(""),
+  /** Told in the morning, or during the night practice. */
+  source: z.enum(["morgen", "nacht"]).default("morgen"),
 });
-
-/** The most used tags of earlier dreams, so new entries reuse their spelling. */
-function knownTags(dreams: Dream[]): KnownTags {
-  const top = (pick: (dream: Dream) => string[]) => {
-    const counts = new Map<string, number>();
-    for (const dream of dreams) for (const tag of pick(dream)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    return [...counts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 60)
-      .map(([tag]) => tag);
-  };
-  return {
-    people: top((d) => d.people),
-    places: top((d) => d.places),
-    feelings: top((d) => d.feelings),
-    oddities: top((d) => d.oddities),
-  };
-}
 
 function fullTranscript(body: z.infer<typeof Body>): string {
   const parts = [body.transcript.trim()];
@@ -44,40 +38,57 @@ function fullTranscript(body: z.infer<typeof Body>): string {
   return parts.join("\n\n");
 }
 
-const fallbackTitle = (date: string) => {
-  const [, month, day] = date.split("-");
-  return `Traum vom ${Number(day)}.${Number(month)}.`;
-};
-
-export const POST = api(async ({ request }) => {
+export const POST = api(async ({ request, origin }) => {
   const body = await parseBody(request, Body);
-  const earlier = (await listDreams()).filter((dream) => dream.id !== body.id);
+  const [dreams, nights, settings] = await Promise.all([listDreams(), listNights(), loadSettings()]);
 
-  // Losing the dream is worse than an unpolished entry: if the entry cannot be
-  // written, what was said is stored as it is.
-  const draft = await writeEntry({ ...body, known: knownTags(earlier) }).catch((error) => {
-    console.error("Eintrag konnte nicht geschrieben werden", error);
-    return null;
+  // Words whispered during the night belong to the dream told in the morning.
+  const morning = body.source === "morgen";
+  const nightNote =
+    dreams.find((dream) => dream.id === body.id)?.nightNote ||
+    (morning ? dreams.find((dream) => dream.date === body.date && isNightNote(dream))?.nightNote : "") ||
+    "";
+
+  const draft = await draftEntry({ ...body, nightNote, dreams, nights });
+
+  const dream: Dream = await saveDream(
+    {
+      id: body.id,
+      date: body.date,
+      createdAt: new Date().toISOString(),
+      title: draft?.title || fallbackTitle(body.date),
+      summary: draft?.summary ?? "",
+      transcript: fullTranscript(body),
+      nightNote,
+      people: draft?.people ?? [],
+      places: draft?.places ?? [],
+      feelings: draft?.feelings ?? [],
+      oddities: draft?.oddities ?? [],
+      clarity: draft?.clarity ?? null,
+      lucid: draft?.lucid ?? null,
+      interpretation: "",
+      imageUrl: "",
+      imagePrompt: draft?.imagePrompt ?? "",
+      relation: draft?.relation ?? "",
+    },
+    { takeNightNote: morning },
+  );
+  await setNight(body.date, { remembered: true });
+
+  const drawing = settings.images && Boolean(draft) && !dream.imageUrl;
+  after(async () => {
+    try {
+      await rewriteSigns(await listDreams());
+    } catch (error) {
+      console.error("Traumzeichen konnten nicht aktualisiert werden", error);
+    }
+    if (!drawing) return;
+    try {
+      await drawPicture(dream, origin);
+    } catch (error) {
+      console.error("Traumbild konnte nicht erzeugt werden", error);
+    }
   });
 
-  const dream: Dream = {
-    id: body.id,
-    date: body.date,
-    createdAt: new Date().toISOString(),
-    title: draft?.title || fallbackTitle(body.date),
-    summary: draft?.summary ?? "",
-    transcript: fullTranscript(body),
-    nightNote: body.nightNote,
-    people: draft?.people ?? [],
-    places: draft?.places ?? [],
-    feelings: draft?.feelings ?? [],
-    oddities: draft?.oddities ?? [],
-    clarity: draft?.clarity ?? null,
-    lucid: draft?.lucid ?? null,
-    interpretation: "",
-    imageUrl: "",
-  };
-  await saveDream(dream);
-  await markNight(body.date, true);
-  return json({ dream, complete: draft !== null });
+  return json({ dream, complete: draft !== null, drawing });
 });

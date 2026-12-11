@@ -7,7 +7,20 @@
 const VERSION = "__VERSION__";
 const SHELL = `tf-shell-${VERSION}`;
 const ASSETS = "tf-assets";
-const PAGES = ["/", "/morgen", "/traeume", "/traum", "/anmelden", "/test"];
+const PAGES = [
+  "/",
+  "/morgen",
+  "/abend",
+  "/nacht",
+  "/fluestern",
+  "/woche",
+  "/traeume",
+  "/traum",
+  "/einstellungen",
+  "/admin",
+  "/anmelden",
+  "/test",
+];
 const EXTRAS = ["/manifest.webmanifest", "/apple-touch-icon.png", "/icon-192.png"];
 const ASSET_LIST = "/__asset-list";
 

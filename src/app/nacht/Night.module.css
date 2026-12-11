@@ -1,0 +1,76 @@
+/* The night modes show as little as possible: a strongly dimmed logo, no motion. */
+.dimLogo {
+  opacity: 0.4;
+}
+
+.quiet {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding-bottom: 6rem;
+}
+
+/* The last words fade until only black is left. */
+.fade {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  animation: fade-away 30s ease-in 4s forwards;
+}
+
+@keyframes fade-away {
+  to {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fade {
+    opacity: 0.4;
+  }
+}
+
+/* --- Whisper mode ---------------------------------------------------------- */
+
+.black {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2rem 1.5rem;
+  background: #000;
+  border: none;
+  color: rgba(230, 223, 208, 0.38);
+  text-align: center;
+  cursor: pointer;
+}
+
+.blackText {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 1.6rem;
+}
+
+/* The only light while whispering: a faint dot that brightens with the voice. */
+.dot {
+  --level: 0;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: #7d6540;
+  opacity: calc(0.35 + var(--level) * 0.5);
+}
+
+.blackLink {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 1.5rem);
+  transform: translateX(-50%);
+  color: rgba(230, 223, 208, 0.28);
+}

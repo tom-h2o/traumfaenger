@@ -1,4 +1,5 @@
-import { formatDate, type Dream } from "@/lib/dream";
+import type { ReactNode } from "react";
+import { formatDate, imagePath, isNightNote, type Dream } from "@/lib/dream";
 import styles from "./DreamCard.module.css";
 
 const GROUPS: { label: string; pick: (dream: Dream) => string[] }[] = [
@@ -14,6 +15,8 @@ export function DreamCard({
   onTag,
   activeTag,
   href,
+  picture,
+  thumb = false,
 }: {
   dream: Dream;
   /** Makes the keywords tappable. */
@@ -21,19 +24,38 @@ export function DreamCard({
   activeTag?: string | null;
   /** Makes the title a link to the full entry. */
   href?: string;
+  /** The dream's picture in full width, above everything else. */
+  picture?: ReactNode;
+  /** Shows the picture small beside the title instead. */
+  thumb?: boolean;
 }) {
   const groups = GROUPS.map((group) => ({ ...group, tags: group.pick(dream) })).filter(
     (group) => group.tags.length > 0,
   );
+  const note = isNightNote(dream);
+  const title = note ? "Nachtnotiz" : dream.title;
+  const image = thumb ? imagePath(dream) : null;
   return (
     <article className={`glass card ${styles.card}`}>
-      <header>
-        <p className="dim small">
-          {formatDate(dream.date)}
-          {dream.lucid && <span className={styles.lucid}>luzid</span>}
-        </p>
-        <h2>{href ? <a href={href}>{dream.title}</a> : dream.title}</h2>
+      {picture}
+      <header className={styles.header}>
+        <div>
+          <p className="dim small">
+            {formatDate(dream.date)}
+            {dream.lucid && <span className={styles.lucid}>luzid</span>}
+          </p>
+          <h2>{href ? <a href={href}>{title}</a> : title}</h2>
+        </div>
+        {/* A plain image: it is private and comes through the app's own sign-in. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {image && <img className={styles.thumb} src={image} alt="" loading="lazy" />}
       </header>
+      {note && (
+        <>
+          <p>{dream.nightNote}</p>
+          <p className="dim small">Nachts geflüstert. Erzähl den Traum im Morgenmodus, dann wird daraus ein Eintrag.</p>
+        </>
+      )}
       {dream.summary && <p>{dream.summary}</p>}
       {groups.map((group) => (
         <div key={group.label} className={styles.group}>
@@ -53,6 +75,11 @@ export function DreamCard({
           </div>
         </div>
       ))}
+      {dream.relation && (
+        <p className="dim small">
+          <span className="amber">Möglicher Bezug:</span> {dream.relation}
+        </p>
+      )}
       {dream.clarity !== null && (
         <p className="dim small" aria-label={`Klarheit ${dream.clarity} von 5`}>
           Klarheit{" "}
