@@ -108,6 +108,10 @@ export function Whisper() {
         <button className={styles.black} onClick={() => start(true)} aria-label="Noch eine Notiz aufnehmen">
           <span className={`${styles.fade} ${styles.blackText}`}>Notiert. Schlaf weiter.</span>
         </button>
+        {/* The way out, for whoever is awake anyway; everything else on the screen records again. */}
+        <a href="/" className={styles.blackLink}>
+          Zurück
+        </a>
       </main>
     );
   }
