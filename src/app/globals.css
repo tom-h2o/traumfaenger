@@ -97,6 +97,8 @@ input {
   display: flex;
   flex-direction: column;
   gap: var(--gap);
+  /* Named here, so that text inside follows a dimmed theme and not the body's bright colour. */
+  color: var(--text);
 }
 
 /* Evening is dimmed; night practice and whispering keep only a faint glimmer. */

@@ -124,7 +124,8 @@ export function Home() {
           </a>
         )}
 
-        {askBackAsleep && <BackAsleep date={localDate()} />}
+        {/* Only in the morning: right after the practice nobody knows yet how falling asleep went. */}
+        {now && morning && askBackAsleep && <BackAsleep date={localDate()} />}
 
         <nav className={styles.modes} aria-label="Weitere Modi">
           {plan.others.map((mode) => (
