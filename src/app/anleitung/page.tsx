@@ -1,0 +1,318 @@
+import { Sky } from "@/components/Sky";
+import { Address } from "./Address";
+import styles from "./Guide.module.css";
+
+export const metadata = { title: "Anleitung · Traumfänger" };
+
+type Mode = {
+  id: string;
+  name: string;
+  /** One line under the title: what the mode is for. */
+  purpose: string;
+  when: string;
+  open: string;
+  /** The address a Shortcut opens, if the mode has one of its own. */
+  path?: string;
+  steps: string[];
+  notes: string[];
+};
+
+const MODES: Mode[] = [
+  {
+    id: "morgen",
+    name: "Traum erzählen",
+    purpose: "Der Morgenmodus. Aus dem, was du erzählst, wird ein Eintrag im Tagebuch.",
+    when: "Gleich nach dem Aufwachen, noch im Bett. Träume verblassen in den ersten Minuten.",
+    open: "Von 4 bis 18 Uhr ist er das große Symbol auf der Startseite, sonst steht er in der Liste darunter.",
+    path: "/morgen",
+    steps: [
+      "Tippe auf „Aufnahme starten“. Eine kurze Ansage erinnert dich, liegen zu bleiben. Ein Tipp überspringt sie.",
+      "Nach dem Ton erzählst du, was dir einfällt, gern mit geschlossenen Augen. Der Traumfänger leuchtet im Takt deiner Stimme.",
+      "Tippe irgendwo auf den Bildschirm, wenn du alles gesagt hast.",
+      "Die App stellt ein bis drei Rückfragen und liest sie vor. Antworte und tippe wieder. „Fertig“ unten beendet das Gespräch sofort.",
+      "Danach erscheint der Eintrag: Titel, Zusammenfassung und Stichworte zu Personen, Orten, Gefühlen und Seltsamem. Kurz darauf kommt die Skizze dazu.",
+    ],
+    notes: [
+      "Hast du nachts etwas geflüstert oder abends einen Vorsatz gefasst, steht beides auf dem ersten Bildschirm, und die Rückfragen gehen darauf ein.",
+      "„Deutung anfragen“ schreibt eine Deutung zum Traum. Sie ist eine Spekulation und bleibt vom Eintrag getrennt.",
+      "Wechselst du mitten in der Aufnahme die App, pausiert sie. Ein Tipp setzt sie fort.",
+      "Kein Traum da? Tippe auf der Startseite auf „Kein Traum erinnert“. So stimmt die Erinnerungsquote.",
+    ],
+  },
+  {
+    id: "abend",
+    name: "Abend",
+    purpose: "Ein paar Minuten im Bett, die die Nacht vorbereiten.",
+    when: "Abends, wenn du schon liegst. Ab 15 Uhr zählt der Abend zur kommenden Nacht.",
+    open: "Ab 18 Uhr ist er das große Symbol auf der Startseite, sonst steht er in der Liste darunter.",
+    path: "/abend",
+    steps: [
+      "Tippe auf „Beginnen“.",
+      "Erste Frage: Was hat dich heute beschäftigt? Ein Satz genügt. Tippe, wenn du fertig bist, oder auf „Überspringen“.",
+      "Zweite Frage: Wovon möchtest du heute Nacht träumen?",
+      "Die App macht daraus deinen Satz für die Nacht, zum Beispiel „Heute Nacht fliege ich über das Meer“, und nennt deine häufigsten Traumzeichen.",
+      "„Weiter zur Übung“ startet eine kurze geführte Übung zum Einschlafen. Ein Tipp springt zur nächsten Zeile. Danach legst du das Handy weg.",
+    ],
+    notes: [
+      "Planst du eine Nachtübung, nennt dir der Abendmodus die Weckzeit, etwa fünf Stunden später. Den Wecker stellst du selbst in der Uhr-App, das kann die App nicht.",
+      "Der Tagesrückblick hilft am Morgen: Die App schlägt vor, womit ein Traum zusammenhängen könnte.",
+    ],
+  },
+  {
+    id: "fluestern",
+    name: "Flüstern",
+    purpose: "Ein paar Stichworte in der Nacht, ohne richtig wach zu werden.",
+    when: "Wenn du nachts aus einem Traum aufwachst und gleich weiterschlafen willst.",
+    open: "Von Mitternacht bis 4 Uhr ist er das große Symbol auf der Startseite, sonst steht er in der Liste darunter. Von der Startseite aus beginnt die Aufnahme sofort.",
+    path: "/fluestern?los=1",
+    steps: [
+      "Der Bildschirm ist schwarz, damit nichts blendet. Die Aufnahme läuft schon; ein schwacher Punkt folgt deiner Stimme.",
+      "Flüstere ein paar Stichworte: „Boot, Sturm, alter Schulhof“.",
+      "Tippe irgendwo. Es erscheint „Notiert. Schlaf weiter.“ Leg das Handy weg.",
+    ],
+    notes: [
+      "Am Morgen zeigt der Morgenmodus die Notiz und fragt gezielt danach. Aus Notiz und Erzählung wird ein einziger Eintrag.",
+      "Die App spricht hier nicht und gibt keinen Ton von sich.",
+      "Ohne Verbindung bleibt die Aufnahme auf dem Handy und wird später gesichert.",
+    ],
+  },
+  {
+    id: "nacht",
+    name: "Nachtübung",
+    purpose: "Wach werden, kurz erinnern, mit einer Übung wieder einschlafen. Das erhöht die Chance auf einen Klartraum.",
+    when: "Nach etwa fünf Stunden Schlaf, wenn dein Wecker klingelt. Ein- bis zweimal pro Woche genügt.",
+    open: "Über die Liste auf der Startseite, oder von selbst über einen Kurzbefehl, sobald du den Wecker stoppst.",
+    path: "/nacht",
+    steps: [
+      "Tippe irgendwo, um zu beginnen. Der Bildschirm bleibt fast schwarz.",
+      "Die App fragt, an welchen Traum du dich gerade erinnerst. Erzähl leise und tippe, oder wähle „Kein Traum“.",
+      "Dann beginnt die Übung. Lass die Augen zu und hör nur zu. Die Stimme wird von Satz zu Satz leiser.",
+      "Die Übung endet von selbst mit „Schlaf weiter“. Du musst nichts mehr tun.",
+    ],
+    notes: [
+      "MILD: Du gehst den Traum noch einmal durch und nimmst dir vor, beim nächsten Mal zu merken, dass du träumst.",
+      "SSILD: Du achtest reihum auf Sehen, Hören und Körpergefühl, ohne etwas zu erwarten.",
+      "Welche Übung zuerst kommt, legst du in den Einstellungen fest. Wechseln kannst du jederzeit mit dem Knopf unten.",
+      "Was du erzählt hast, wird im Hintergrund zu einem Eintrag. Am Morgen fragt die Startseite, ob du schnell wieder eingeschlafen bist.",
+    ],
+  },
+  {
+    id: "woche",
+    name: "Wochenrückblick",
+    purpose: "Ein kurzes Gespräch über die Träume der Woche.",
+    when: "Sonntags, wann du magst. Es kommt keine Benachrichtigung.",
+    open: "Sonntags erscheint auf der Startseite eine Karte. An anderen Tagen findest du ihn in der Übersicht.",
+    path: "/woche",
+    steps: [
+      "Tippe auf „Rückblick beginnen“.",
+      "Die App fasst deine Woche zusammen, nennt neue und wiederkehrende Traumzeichen und vergleicht Nächte mit und ohne Nachtübung. Ein Tipp überspringt das Vorlesen.",
+      "Sie stellt dir eine Frage. Antworte und tippe, oder wähle „Überspringen“.",
+      "Zum Schluss schlägt sie ein Traumzeichen vor, auf das du in der nächsten Woche achten kannst.",
+    ],
+    notes: ["Frühere Rückblicke stehen auf derselben Seite darunter."],
+  },
+];
+
+const TOPICS = [
+  { id: "bedienung", name: "Bedienung" },
+  ...MODES.map(({ id, name }) => ({ id, name })),
+  { id: "uebersicht", name: "Übersicht" },
+  { id: "einstellungen", name: "Einstellungen" },
+  { id: "kurzbefehle", name: "Kurzbefehle" },
+  { id: "offline", name: "Ohne Verbindung" },
+  { id: "daten", name: "Deine Daten" },
+];
+
+function List({ items }: { items: string[] }) {
+  return (
+    <ul className={styles.notes}>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+export default function Page() {
+  return (
+    <>
+      <Sky />
+      <main className="page">
+        <header className="row spread">
+          <h1>Anleitung</h1>
+          <a href="/" className="btn btn-quiet">
+            Schließen
+          </a>
+        </header>
+
+        <section className="glass card stack">
+          <h2>Kurz gesagt</h2>
+          <p>
+            Traumfänger ist dein privates Traumtagebuch. Du schreibst nichts, du sprichst: Die App
+            hört zu, fragt nach und macht daraus einen Eintrag.
+          </p>
+          <ol className={styles.day}>
+            <li>
+              <span className="amber">Abends</span> fasst du einen Vorsatz für die Nacht.
+            </li>
+            <li>
+              <span className="amber">Nachts</span> flüsterst du Stichworte oder machst die
+              Nachtübung. Beides ist freiwillig.
+            </li>
+            <li>
+              <span className="amber">Morgens</span> erzählst du den Traum.
+            </li>
+            <li>
+              <span className="amber">Sonntags</span> schaust du auf die Woche zurück.
+            </li>
+          </ol>
+          <p className="dim small">
+            Die Startseite zeigt groß, was zur Uhrzeit passt. Alles andere steht in der Liste
+            darunter.
+          </p>
+        </section>
+
+        <nav className="chips" aria-label="Themen">
+          {TOPICS.map((topic) => (
+            <a key={topic.id} href={`#${topic.id}`} className="chip">
+              {topic.name}
+            </a>
+          ))}
+        </nav>
+
+        <section id="bedienung" className={`glass card stack ${styles.topic}`}>
+          <h2>So bedienst du die App</h2>
+          <List
+            items={[
+              "Tippen heißt „fertig“. Solange die App zuhört, kannst du irgendwo auf den Bildschirm tippen, auch mit geschlossenen Augen.",
+              "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
+              "Leuchtet der Traumfänger im Takt deiner Stimme, hört die App zu.",
+              "Der Bildschirm bleibt an, solange ein Modus läuft. Die Lautstärke stellst du am Gerät ein; abends und nachts spricht die App von sich aus leiser.",
+              "Das iPhone fragt, ob die App das Mikrofon nutzen darf. Ohne diese Erlaubnis geht es nicht.",
+            ]}
+          />
+        </section>
+
+        {MODES.map((mode) => (
+          <section key={mode.id} id={mode.id} className={`glass card stack ${styles.topic}`}>
+            <div>
+              <h2>{mode.name}</h2>
+              <p className="dim">{mode.purpose}</p>
+            </div>
+            <dl className={styles.facts}>
+              <dt>Wann</dt>
+              <dd>{mode.when}</dd>
+              <dt>Öffnen</dt>
+              <dd>{mode.open}</dd>
+            </dl>
+            <h3 className={styles.sub}>Ablauf</h3>
+            <ol className={styles.steps}>
+              {mode.steps.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+            </ol>
+            <h3 className={styles.sub}>Gut zu wissen</h3>
+            <List items={mode.notes} />
+            {mode.path && (
+              <a href={mode.path.split("?")[0]} className="btn glass btn-wide">
+                {mode.name} öffnen
+              </a>
+            )}
+          </section>
+        ))}
+
+        <section id="uebersicht" className={`glass card stack ${styles.topic}`}>
+          <h2>Übersicht und Einträge</h2>
+          <List
+            items={[
+              "Oben siehst du, wie viele Träume du pro Woche festgehalten hast und in wie vielen Nächten du dich erinnert hast.",
+              "„Deine Traumzeichen“ sind Personen, Orte und Seltsames, die in den letzten 30 Tagen mehrfach vorkamen. Je öfter, desto heller der Stern.",
+              "Tippst du ein Stichwort an, zeigt die Liste nur die Träume dazu.",
+              "Ein Tipp auf den Titel öffnet den Eintrag: mit Skizze, Deutung und dem, was du wörtlich erzählt hast. Dort kannst du auch ein neues Bild zeichnen lassen.",
+              "Steht bei einem Eintrag „Noch nicht ausformuliert“, konnte die App ihn beim Speichern nicht schreiben. Ein Tipp holt das nach, verloren ist nichts.",
+            ]}
+          />
+          <a href="/traeume" className="btn glass btn-wide">
+            Übersicht öffnen
+          </a>
+        </section>
+
+        <section id="einstellungen" className={`glass card stack ${styles.topic}`}>
+          <h2>Einstellungen und Admin-Bereich</h2>
+          <List
+            items={[
+              "Stimme: Wähle eine Stimme und hör sie dir vorher an.",
+              "Sprachausgabe: an oder aus, getrennt für Morgen, Abend und Nacht, jeweils mit eigenem Tempo. Ist sie aus, zeigt die App die Texte nur an.",
+              "Morgenansage, Standardübung für die Nacht und Traumbilder lassen sich ebenfalls ein- und ausschalten.",
+              "Im Admin-Bereich erzeugst du die festen Audiotexte, also Ansagen und Übungen. Das ist einmal nötig, nachdem du eine Stimme gewählt hast, und noch einmal, wenn du Stimme oder Tempo änderst.",
+              "Dort findest du auch den Verbrauch des Monats, deine Passkeys, einen neuen Wiederherstellungscode und den Export aller Daten als Datei.",
+            ]}
+          />
+          <a href="/einstellungen" className="btn glass btn-wide">
+            Einstellungen öffnen
+          </a>
+        </section>
+
+        <section id="kurzbefehle" className={`glass card stack ${styles.topic}`}>
+          <h2>Kurzbefehle: die App von selbst öffnen</h2>
+          <p className="dim">
+            Die App kann sich nicht selbst starten. Das übernimmt die Kurzbefehle-App des iPhones
+            mit der Aktion „URL öffnen“. Tippe eine Adresse an, um sie zu kopieren.
+          </p>
+          <dl className={styles.shortcuts}>
+            <dt>Aktionstaste am Morgen</dt>
+            <dd>
+              <Address path="/morgen" />
+            </dd>
+            <dt>Aktionstaste in der Nacht: Die Aufnahme beginnt sofort</dt>
+            <dd>
+              <Address path="/fluestern?los=1" />
+            </dd>
+            <dt>Automation „Wenn Wecker gestoppt wird“, für den Wecker der Nachtübung</dt>
+            <dd>
+              <Address path="/nacht" />
+            </dd>
+            <dt>Abends, zum Beispiel als Automation zur Schlafenszeit</dt>
+            <dd>
+              <Address path="/abend" />
+            </dd>
+          </dl>
+          <p className="dim small">
+            Es kann sein, dass ein Kurzbefehl die Adresse in Safari öffnet statt in der App auf dem
+            Home-Bildschirm. Dann meldest du dich dort einmal eigens an. Der{" "}
+            <a href="/test">Gerätetest</a> zeigt, wie es bei dir ist.
+          </p>
+        </section>
+
+        <section id="offline" className={`glass card stack ${styles.topic}`}>
+          <h2>Ohne Verbindung</h2>
+          <List
+            items={[
+              "Die App öffnet auch ohne Netz, und du kannst aufnehmen.",
+              "Die Aufnahme bleibt auf dem Handy. Die Startseite zeigt dann „1 Aufnahme wartet“.",
+              "Sobald du die App mit Verbindung wieder öffnest, wird sie gesichert und zum Eintrag. Rückfragen gibt es in diesem Fall keine.",
+              "Übersicht, Einstellungen und Wochenrückblick brauchen eine Verbindung.",
+            ]}
+          />
+        </section>
+
+        <section id="daten" className={`glass card stack ${styles.topic}`}>
+          <h2>Wo deine Daten liegen</h2>
+          <List
+            items={[
+              "Die App ist nur für dich. Angemeldet wirst du mit deinem Passkey, also mit Face ID.",
+              "Einträge, Nächte, Wochenrückblicke und Einstellungen stehen in deinem Google Sheet. Du kannst dort jederzeit lesen und ändern.",
+              "Traumbilder und erzeugte Audiotexte liegen in einem privaten Speicher der App und sind nur angemeldet abrufbar.",
+              "Zum Verarbeiten gehen die Aufnahmen an die Spracherkennung von Google, der erzählte Text an Claude und die Sätze, die vorgelesen werden, an ElevenLabs. Für das Bild erhält Google nur eine kurze Beschreibung der Szene ohne Namen.",
+              "Aufnahmen werden vom Handy gelöscht, sobald der Eintrag gespeichert ist.",
+            ]}
+          />
+        </section>
+
+        <a href="/" className="btn btn-quiet btn-wide">
+          Zur Startseite
+        </a>
+      </main>
+    </>
+  );
+}

@@ -1,0 +1,94 @@
+/* A chip jumps to its topic; the title should not end up under the notch. */
+.topic {
+  scroll-margin-top: calc(env(safe-area-inset-top) + 1rem);
+}
+
+.day,
+.steps,
+.notes {
+  margin: 0;
+  padding-left: 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.steps li::marker {
+  color: var(--amber);
+  font-variant-numeric: lining-nums;
+}
+
+.notes {
+  color: var(--text-dim);
+}
+
+.notes li::marker {
+  color: var(--amber);
+}
+
+.sub {
+  margin-top: 0.25rem;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem 0.9rem;
+}
+
+.facts dt {
+  color: var(--amber);
+  font-size: 0.875rem;
+  padding-top: 0.1rem;
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.shortcuts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.shortcuts dt {
+  margin-top: 0.5rem;
+}
+
+.shortcuts dd {
+  margin: 0;
+}
+
+.address {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--glass-edge);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.address code {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.address code span {
+  display: inline-block;
+}

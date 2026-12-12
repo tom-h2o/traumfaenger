@@ -13,7 +13,7 @@ import styles from "./Home.module.css";
 
 type ModeLink = { href: string; label: string; hint: string };
 
-const MORNING: ModeLink = { href: "/morgen", label: "Traum erzählen", hint: "gleich nach dem Aufwachen" };
+const MORNING: ModeLink = { href: "/morgen", label: "Traum erzählen", hint: "nach dem Aufwachen" };
 const EVENING: ModeLink = { href: "/abend", label: "Abend", hint: "vor dem Einschlafen" };
 const WHISPER: ModeLink = { href: "/fluestern?los=1", label: "Flüstern", hint: "nachts ein paar Stichworte" };
 const NIGHT: ModeLink = { href: "/nacht", label: "Nachtübung", hint: "nach dem Wecker" };
@@ -155,6 +155,9 @@ export function Home() {
         <div className="row">
           <a href="/traeume" className="btn btn-quiet">
             Übersicht
+          </a>
+          <a href="/anleitung" className="btn btn-quiet">
+            Anleitung
           </a>
           <a href="/einstellungen" className="btn btn-quiet">
             Einstellungen

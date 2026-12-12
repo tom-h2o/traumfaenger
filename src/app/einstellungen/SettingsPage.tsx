@@ -282,6 +282,9 @@ export function SettingsPage() {
       </section>
 
       <nav className="stack" aria-label="Weiteres">
+        <a href="/anleitung" className="btn glass btn-wide">
+          Anleitung
+        </a>
         <a href="/admin" className="btn glass btn-wide">
           Admin-Bereich
         </a>

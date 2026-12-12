@@ -17,6 +17,7 @@ Alle Teile der App sind gebaut:
 - **Einstellungen:** Stimme mit Probehören, Sprachausgabe und Tempo je Modus, Standardübung, Traumbilder
 - **Admin-Bereich:** feste Audiotexte für die gewählte Stimme erzeugen, Verbrauch, Passkeys, Export
 - **Offline:** Die App öffnet ohne Verbindung, Aufnahmen warten auf dem Handy und werden beim nächsten Öffnen gesichert
+- **Anleitung** unter `/anleitung`: erklärt alle Modi, die Bedienung und die Kurzbefehle
 - **Gerätetest** unter `/test`
 
 Die Sprachausgabe braucht `ELEVENLABS_API_KEY`. Ohne Schlüssel zeigt die App alle Texte nur an. Die festen Texte (Ansagen und Übungen) entstehen erst im Admin-Bereich, nachdem in den Einstellungen eine Stimme gewählt wurde.
