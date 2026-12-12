@@ -21,7 +21,8 @@ type Backend = {
   header(tab: string): Promise<string[] | null>;
   createTab(tab: string): Promise<void>;
   writeHeader(tab: string, header: string[]): Promise<void>;
-  rows(tab: string): Promise<string[][]>;
+  /** Everything in the tab, the header row first. */
+  table(tab: string): Promise<string[][]>;
   append(tab: string, row: Cell[]): Promise<void>;
   update(tab: string, rowNumber: number, row: Cell[]): Promise<void>;
   /** Replaces every row below the header. */
@@ -117,9 +118,9 @@ const googleBackend: Backend = {
       body: { values: [header] },
     });
   },
-  async rows(tab) {
+  async table(tab) {
     const data = await sheets(`/values/${range(tab)}`);
-    return ((data.values ?? []) as string[][]).slice(1);
+    return (data.values ?? []) as string[][];
   },
   append(tab, row) {
     const turn = (appends.get(tab) ?? Promise.resolve()).then(async () => {
@@ -191,7 +192,10 @@ const localBackend: Backend = {
   header: async (tab) => (await loadLocal())[tab]?.header ?? null,
   createTab: (tab) => changeLocal((d) => void (d[tab] = { header: [], rows: [] })),
   writeHeader: (tab, header) => changeLocal((d) => void (d[tab].header = header)),
-  rows: async (tab) => (await loadLocal())[tab]?.rows ?? [],
+  table: async (tab) => {
+    const stored = (await loadLocal())[tab];
+    return stored ? [stored.header, ...stored.rows] : [];
+  },
   append: (tab, row) => changeLocal((d) => void d[tab].rows.push(row.map((cell) => cell ?? ""))),
   update: (tab, rowNumber, row) =>
     changeLocal((d) => {
@@ -210,7 +214,8 @@ function backend(): Backend {
   return localBackend;
 }
 
-// Headers change rarely, so one lookup per server instance is enough.
+// Headers change rarely, so they are remembered. Every read brings the header
+// along and corrects what is remembered, see readRows.
 const headers = new Map<string, Promise<string[]>>();
 
 /**
@@ -265,8 +270,20 @@ async function withHeader<T>(
 }
 
 export function readRows(tab: string, columns: readonly string[]): Promise<StoredRow[]> {
-  return withHeader(tab, columns, async (header) => {
-    const rows = await backend().rows(tab);
+  return withHeader(tab, columns, async (remembered) => {
+    const [found = [], ...rows] = await backend().table(tab);
+    let header = remembered;
+    // Columns moved, added or deleted by hand since the header was remembered:
+    // what the sheet says now counts, or cells would be read from and written
+    // to the wrong columns. Changing a row always follows reading it, so that
+    // write sees the corrected header too.
+    if (found.length !== remembered.length || found.some((column, i) => column !== remembered[i])) {
+      headers.delete(tab);
+      if (columns.every((column) => found.includes(column)))
+        headers.set(tab, Promise.resolve(found));
+      // Missing columns are added at the end, which leaves the cells read above where they are.
+      header = await ensureHeader(tab, columns);
+    }
     return rows.map((cells, index) => ({
       rowNumber: index + 2,
       values: Object.fromEntries(header.map((column, i) => [column, cells[i] ?? ""])),
