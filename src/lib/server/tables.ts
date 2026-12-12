@@ -13,6 +13,8 @@ import { ConfigError, isProduction } from "./env";
 export type Row = Record<string, string>;
 /** A row as stored, with its 1-based row number in the sheet. */
 export type StoredRow = { rowNumber: number; values: Row };
+/** A cell to write. Null leaves untouched what the sheet holds there. */
+type Cell = string | null;
 
 type Backend = {
   /** Returns the header row, or null when the tab does not exist yet. */
@@ -20,10 +22,10 @@ type Backend = {
   createTab(tab: string): Promise<void>;
   writeHeader(tab: string, header: string[]): Promise<void>;
   rows(tab: string): Promise<string[][]>;
-  append(tab: string, row: string[]): Promise<void>;
-  update(tab: string, rowNumber: number, row: string[]): Promise<void>;
+  append(tab: string, row: Cell[]): Promise<void>;
+  update(tab: string, rowNumber: number, row: Cell[]): Promise<void>;
   /** Replaces every row below the header. */
-  replace(tab: string, rows: string[][]): Promise<void>;
+  replace(tab: string, rows: Cell[][]): Promise<void>;
 };
 
 // --- Google Sheets ---------------------------------------------------------
@@ -56,7 +58,10 @@ async function sheets(pathAndQuery: string, init: { method?: string; body?: unkn
     `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}${pathAndQuery}`,
     {
       method: init.method ?? "GET",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
     },
   );
@@ -73,6 +78,22 @@ const range = (tab: string, cells = "") =>
 
 // RAW keeps text as typed: a transcript starting with "=" must not become a formula.
 const RAW = "valueInputOption=RAW";
+
+/** True for a row that holds nothing yet: empty cells and unticked checkboxes. */
+const isBlank = (cells: unknown[]) =>
+  cells.every((cell) => cell === "" || cell === false || cell === "FALSE" || cell == null);
+
+/**
+ * The first row below the header that is still free, counted from 1, or null
+ * when there is none among the rows read.
+ */
+export function firstFreeRow(all: unknown[][]): number | null {
+  const index = all.findIndex((cells, row) => row > 0 && isBlank(cells));
+  return index > 0 ? index + 1 : null;
+}
+
+// One append per tab at a time, so that two of them never pick the same free row.
+const appends = new Map<string, Promise<void>>();
 
 const googleBackend: Backend = {
   async header(tab) {
@@ -100,11 +121,24 @@ const googleBackend: Backend = {
     const data = await sheets(`/values/${range(tab)}`);
     return ((data.values ?? []) as string[][]).slice(1);
   },
-  async append(tab, row) {
-    await sheets(`/values/${range(tab, "A1")}:append?${RAW}&insertDataOption=INSERT_ROWS`, {
-      method: "POST",
-      body: { values: [row] },
+  append(tab, row) {
+    const turn = (appends.get(tab) ?? Promise.resolve()).then(async () => {
+      // Google's own append treats prepared rows as data, for example a column of
+      // unticked checkboxes reaching down to row 1000, and would write below them,
+      // far out of sight. So the first row that is really free is looked up here.
+      const data = await sheets(`/values/${range(tab)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const free = firstFreeRow((data.values ?? []) as unknown[][]);
+      if (free !== null) return googleBackend.update(tab, free, row);
+      await sheets(`/values/${range(tab, "A1")}:append?${RAW}&insertDataOption=INSERT_ROWS`, {
+        method: "POST",
+        body: { values: [row] },
+      });
     });
+    appends.set(
+      tab,
+      turn.catch(() => undefined),
+    );
+    return turn;
   },
   async update(tab, rowNumber, row) {
     await sheets(`/values/${range(tab, `A${rowNumber}`)}?${RAW}`, {
@@ -113,9 +147,15 @@ const googleBackend: Backend = {
     });
   },
   async replace(tab, rows) {
-    await sheets(`/values/${range(tab, "A2:ZZ")}:clear`, { method: "POST", body: {} });
+    await sheets(`/values/${range(tab, "A2:ZZ")}:clear`, {
+      method: "POST",
+      body: {},
+    });
     if (rows.length === 0) return;
-    await sheets(`/values/${range(tab, "A2")}?${RAW}`, { method: "PUT", body: { values: rows } });
+    await sheets(`/values/${range(tab, "A2")}?${RAW}`, {
+      method: "PUT",
+      body: { values: rows },
+    });
   },
 };
 
@@ -152,9 +192,14 @@ const localBackend: Backend = {
   createTab: (tab) => changeLocal((d) => void (d[tab] = { header: [], rows: [] })),
   writeHeader: (tab, header) => changeLocal((d) => void (d[tab].header = header)),
   rows: async (tab) => (await loadLocal())[tab]?.rows ?? [],
-  append: (tab, row) => changeLocal((d) => void d[tab].rows.push(row)),
-  update: (tab, rowNumber, row) => changeLocal((d) => void (d[tab].rows[rowNumber - 2] = row)),
-  replace: (tab, rows) => changeLocal((d) => void (d[tab].rows = rows)),
+  append: (tab, row) => changeLocal((d) => void d[tab].rows.push(row.map((cell) => cell ?? ""))),
+  update: (tab, rowNumber, row) =>
+    changeLocal((d) => {
+      const before = d[tab].rows[rowNumber - 2] ?? [];
+      d[tab].rows[rowNumber - 2] = row.map((cell, i) => cell ?? before[i] ?? "");
+    }),
+  replace: (tab, rows) =>
+    changeLocal((d) => void (d[tab].rows = rows.map((row) => row.map((cell) => cell ?? "")))),
 };
 
 // --- Shared ----------------------------------------------------------------
@@ -191,7 +236,13 @@ function ensureHeader(tab: string, columns: readonly string[]): Promise<string[]
   return pending;
 }
 
-const toCells = (header: string[], values: Row) => header.map((column) => values[column] ?? "");
+/**
+ * The cells of a row in the sheet's column order. Columns the app does not know,
+ * say ones added by hand, are left as they are: writing back what was read from
+ * them would turn a ticked checkbox or a date into plain text.
+ */
+const toCells = (header: string[], columns: readonly string[], values: Row): Cell[] =>
+  header.map((column) => (columns.includes(column) ? (values[column] ?? "") : null));
 
 /**
  * Runs `work` with the tab's header. If it fails, the remembered header may be
@@ -224,7 +275,9 @@ export function readRows(tab: string, columns: readonly string[]): Promise<Store
 }
 
 export function appendRow(tab: string, columns: readonly string[], values: Row): Promise<void> {
-  return withHeader(tab, columns, (header) => backend().append(tab, toCells(header, values)));
+  return withHeader(tab, columns, (header) =>
+    backend().append(tab, toCells(header, columns, values)),
+  );
 }
 
 /** Changes some cells of a stored row; every other cell keeps its value. */
@@ -235,7 +288,11 @@ export function updateRow(
   changes: Row,
 ): Promise<void> {
   return withHeader(tab, columns, (header) =>
-    backend().update(tab, stored.rowNumber, toCells(header, { ...stored.values, ...changes })),
+    backend().update(
+      tab,
+      stored.rowNumber,
+      toCells(header, columns, { ...stored.values, ...changes }),
+    ),
   );
 }
 
@@ -244,7 +301,7 @@ export function replaceRows(tab: string, columns: readonly string[], rows: Row[]
   return withHeader(tab, columns, (header) =>
     backend().replace(
       tab,
-      rows.map((values) => toCells(header, values)),
+      rows.map((values) => toCells(header, columns, values)),
     ),
   );
 }
