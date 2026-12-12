@@ -41,6 +41,18 @@
   gap: 0.75rem;
 }
 
+.thumbButton {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.thumbButton .thumb {
+  display: block;
+}
+
 .thumb {
   flex: none;
   width: 4.5rem;

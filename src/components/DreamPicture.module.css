@@ -14,6 +14,15 @@
   background: var(--night);
 }
 
+.open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
 .picture {
   display: block;
   object-fit: cover;

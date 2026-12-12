@@ -50,3 +50,9 @@
   opacity: calc(0.35 + var(--shine, 0) * 0.65);
   box-shadow: 0 0 calc(var(--shine, 0) * 8px) calc(var(--shine, 0) * 1px) rgba(232, 184, 107, 0.7);
 }
+
+.more {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}

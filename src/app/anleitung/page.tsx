@@ -231,6 +231,8 @@ export default function Page() {
               "Tippst du ein Stichwort an, zeigt die Liste nur die Träume dazu.",
               "Ein Tipp auf den Titel öffnet den Eintrag: mit Skizze, Deutung und dem, was du wörtlich erzählt hast. Dort kannst du auch ein neues Bild zeichnen lassen.",
               "Steht bei einem Eintrag „Noch nicht ausformuliert“, konnte die App ihn beim Speichern nicht schreiben. Ein Tipp holt das nach, verloren ist nichts.",
+              "Ein Tipp auf ein Traumbild zeigt es groß, im Eintrag ebenso wie auf dem kleinen Bild in der Liste. In der Großansicht blätterst du durch Wischen oder mit den Pfeilen zum nächsten Bild.",
+              "„Traumbilder“ (oben in der Übersicht) zeigt alle Bilder auf einen Blick.",
               "Das Logbuch (oben in der Übersicht) zeigt Nacht für Nacht alles, was die App festgehalten hat: Abend, Nachtnotizen, Nachtübung, Träume und Wochenrückblicke. Jeden Punkt kannst du dort einzeln löschen.",
               "Löschen ist endgültig und gilt auch für das Google Sheet. Bei einem Traum verschwindet das Bild mit. Einen Eintrag kannst du auch ganz unten in seiner Ansicht löschen.",
             ]}
@@ -294,7 +296,7 @@ export default function Page() {
               "Die App öffnet auch ohne Netz, und du kannst aufnehmen.",
               "Die Aufnahme bleibt auf dem Handy. Die Startseite zeigt dann „1 Aufnahme wartet“.",
               "Sobald du die App mit Verbindung wieder öffnest, wird sie gesichert und zum Eintrag. Rückfragen gibt es in diesem Fall keine.",
-              "Übersicht, Logbuch, Einstellungen und Wochenrückblick brauchen eine Verbindung.",
+              "Übersicht, Traumbilder, Logbuch, Einstellungen und Wochenrückblick brauchen eine Verbindung.",
             ]}
           />
         </section>

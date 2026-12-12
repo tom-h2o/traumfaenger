@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { DreamCard } from "@/components/DreamCard";
+import { PictureViewer } from "@/components/PictureViewer";
 import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
 import { isNightNote, localDate, shiftDate, type Dream, type Night } from "@/lib/dream";
+import { picturesOf } from "@/lib/pictures";
 import { dreamsPerWeek, tagsOf, topSigns } from "@/lib/stats";
 import styles from "./Overview.module.css";
 
@@ -25,6 +27,8 @@ export function Overview() {
   const [state, setState] = useState<State>({ name: "loading" });
   const [tag, setTag] = useState<string | null>(null);
   const [nights, setNights] = useState<Night[]>([]);
+  /** The dream whose picture is shown large. */
+  const [large, setLarge] = useState<string | null>(null);
 
   useEffect(() => {
     // The recall rate is an extra; the page works without it.
@@ -57,6 +61,9 @@ export function Overview() {
     () => (dreams ?? []).filter((dream) => !tag || tagsOf(dream).includes(tag)),
     [dreams, tag],
   );
+  // Leafing through the large view follows the list as it is filtered right now.
+  const pictures = useMemo(() => picturesOf(shown), [shown]);
+  const largeIndex = pictures.findIndex((picture) => picture.id === large);
   const toggle = (name: string) => setTag((current) => (current === name ? null : name));
   const most = Math.max(1, ...weeks.map((week) => week.count));
 
@@ -64,15 +71,18 @@ export function Overview() {
     <main className="page">
       <header className="row spread">
         <h1>Übersicht</h1>
-        <span className="row" style={{ gap: 0 }}>
-          <a href="/logbuch" className="btn btn-quiet">
-            Logbuch
-          </a>
-          <a href="/" className="btn btn-quiet">
-            Schließen
-          </a>
-        </span>
+        <a href="/" className="btn btn-quiet">
+          Schließen
+        </a>
       </header>
+      <nav className={styles.more} aria-label="Mehr">
+        <a href="/bilder" className="btn glass">
+          Traumbilder
+        </a>
+        <a href="/logbuch" className="btn glass">
+          Logbuch
+        </a>
+      </nav>
 
       {state.name === "loading" && <p className="dim" role="status">Lädt …</p>}
       {state.name === "failed" && <p className="error" role="alert">{state.message}</p>}
@@ -158,12 +168,22 @@ export function Overview() {
                 dream={dream}
                 href={`/traum?id=${dream.id}`}
                 thumb
+                onPicture={() => setLarge(dream.id)}
                 onTag={toggle}
                 activeTag={tag}
               />
             ))}
           </section>
         </>
+      )}
+
+      {largeIndex >= 0 && (
+        <PictureViewer
+          pictures={pictures}
+          index={largeIndex}
+          onIndex={(index) => setLarge(pictures[index].id)}
+          onClose={() => setLarge(null)}
+        />
       )}
     </main>
   );

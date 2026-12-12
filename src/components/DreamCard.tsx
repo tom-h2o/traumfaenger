@@ -17,6 +17,7 @@ export function DreamCard({
   href,
   picture,
   thumb = false,
+  onPicture,
 }: {
   dream: Dream;
   /** Makes the keywords tappable. */
@@ -28,6 +29,8 @@ export function DreamCard({
   picture?: ReactNode;
   /** Shows the picture small beside the title instead. */
   thumb?: boolean;
+  /** Makes the small picture tappable, to show it large. */
+  onPicture?: () => void;
 }) {
   const groups = GROUPS.map((group) => ({ ...group, tags: group.pick(dream) })).filter(
     (group) => group.tags.length > 0,
@@ -47,8 +50,16 @@ export function DreamCard({
           <h2>{href ? <a href={href}>{title}</a> : title}</h2>
         </div>
         {/* A plain image: it is private and comes through the app's own sign-in. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {image && <img className={styles.thumb} src={image} alt="" loading="lazy" />}
+        {image &&
+          (onPicture ? (
+            <button className={styles.thumbButton} onClick={onPicture} aria-label="Bild groß ansehen">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className={styles.thumb} src={image} alt="" loading="lazy" />
+            </button>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className={styles.thumb} src={image} alt="" loading="lazy" />
+          ))}
       </header>
       {note && (
         <>

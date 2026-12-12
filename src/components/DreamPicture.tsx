@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { getJson, postJson } from "@/lib/client/api";
 import { imagePath, type Dream } from "@/lib/dream";
+import { PictureViewer } from "./PictureViewer";
 import styles from "./DreamPicture.module.css";
 
 const POLL_MS = 4000;
@@ -29,6 +30,7 @@ export function DreamPicture({
   const [waiting, setWaiting] = useState(drawing && !path);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [large, setLarge] = useState(false);
 
   useEffect(() => {
     if (!waiting) return;
@@ -64,9 +66,11 @@ export function DreamPicture({
   return (
     <figure className={styles.figure}>
       {path ? (
-        // A plain image: it is private and comes through the app's own sign-in.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img className={styles.picture} src={path} alt="Skizze zu diesem Traum" data-busy={busy} />
+        <button className={styles.open} onClick={() => setLarge(true)} aria-label="Bild groß ansehen">
+          {/* A plain image: it is private and comes through the app's own sign-in. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className={styles.picture} src={path} alt="Skizze zu diesem Traum" data-busy={busy} />
+        </button>
       ) : (
         (waiting || busy) && (
           <div className={styles.placeholder} role="status">
@@ -85,6 +89,13 @@ export function DreamPicture({
             </span>
           )}
         </figcaption>
+      )}
+      {large && path && (
+        <PictureViewer
+          pictures={[{ src: path, title: dream.title, date: dream.date }]}
+          index={0}
+          onClose={() => setLarge(false)}
+        />
       )}
     </figure>
   );
