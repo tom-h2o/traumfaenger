@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { DreamCard } from "@/components/DreamCard";
 import { DreamPicture } from "@/components/DreamPicture";
 import { Interpretation } from "@/components/Interpretation";
-import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { DeleteButton } from "@/components/DeleteButton";
+import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { isNightNote, isUnwritten, type Dream } from "@/lib/dream";
 
 type State = { name: "loading" | "missing" | "failed" } | { name: "ready"; dream: Dream };
@@ -36,6 +37,16 @@ export function Entry() {
     } catch {
       setWriting("failed");
     }
+  }
+
+  async function remove(id: string) {
+    await deleteJson(`/api/dreams?id=${id}`).catch((error) => {
+      // Already gone: nothing left to do.
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+    });
+    // A full page load on purpose: pages are opened from the offline cache.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/traeume");
   }
 
   const dream = state.name === "ready" ? state.dream : null;
@@ -100,6 +111,11 @@ export function Entry() {
               </p>
             </section>
           )}
+
+          <DeleteButton
+            label={note ? "Nachtnotiz löschen" : "Eintrag löschen"}
+            onDelete={() => remove(dream.id)}
+          />
         </>
       )}
     </main>

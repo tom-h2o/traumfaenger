@@ -1,7 +1,15 @@
 import "server-only";
 import { isNightNote, type Dream, type Night, type Week } from "@/lib/dream";
 import { countSigns } from "@/lib/stats";
-import { appendRow, readRows, replaceRows, updateRow, type Row, type StoredRow } from "./tables";
+import {
+  appendRow,
+  deleteRow,
+  readRows,
+  replaceRows,
+  updateRow,
+  type Row,
+  type StoredRow,
+} from "./tables";
 
 const DREAMS = "Träume";
 const NIGHTS = "Nächte";
@@ -205,6 +213,28 @@ export async function addNightNote(input: { id: string; date: string; text: stri
   return dream;
 }
 
+/**
+ * Deletes a dream or a night note for good and returns what it was, or null
+ * when there is no such entry. If nothing else is left of that night, it no
+ * longer counts as remembered: nothing is known about it any more.
+ */
+export async function deleteDream(id: string): Promise<Dream | null> {
+  const rows = await readRows(DREAMS, DREAM_COLUMNS);
+  const existing = rows.find((row) => row.values.ID === id);
+  if (!existing) return null;
+  const dream = rowToDream(existing);
+  await deleteRow(DREAMS, DREAM_COLUMNS, existing);
+
+  const othersThatNight = rows.some(
+    (row) => row !== existing && row.values.ID && row.values.Datum === dream.date,
+  );
+  if (!othersThatNight) {
+    const night = (await readRows(NIGHTS, NIGHT_COLUMNS)).find((row) => row.values.Datum === dream.date);
+    if (night?.values["Traum erinnert"] === "ja") await changeNightRow(night, { "Traum erinnert": "" });
+  }
+  return dream;
+}
+
 // --- Nights ----------------------------------------------------------------
 
 function rowToNight({ values }: StoredRow): Night {
@@ -254,6 +284,31 @@ export async function setNight(date: string, changes: NightChanges): Promise<voi
 }
 
 export const markNight = (date: string, remembered: boolean) => setNight(date, { remembered });
+
+/** Writes cells of a night's row, and removes the row once nothing is left in it. */
+async function changeNightRow(row: StoredRow, cells: Row): Promise<void> {
+  const after = { ...row.values, ...cells };
+  const empty = NIGHT_COLUMNS.every((column) => column === "Datum" || !after[column]);
+  if (empty) await deleteRow(NIGHTS, NIGHT_COLUMNS, row);
+  else await updateRow(NIGHTS, NIGHT_COLUMNS, row, cells);
+}
+
+/** The parts of a night that can be deleted on their own. */
+export type NightPart = "abend" | "uebung" | "erinnert";
+
+const PART_COLUMNS: Record<NightPart, (typeof NIGHT_COLUMNS)[number][]> = {
+  abend: ["Absicht vom Abend", "Tagesrückblick"],
+  uebung: ["Nachtübung", "Wiedereinschlafen unter 10 Minuten"],
+  erinnert: ["Traum erinnert"],
+};
+
+/** Deletes one part of what is noted about a night. False when the night is unknown. */
+export async function clearNight(date: string, part: NightPart): Promise<boolean> {
+  const row = (await readRows(NIGHTS, NIGHT_COLUMNS)).find((candidate) => candidate.values.Datum === date);
+  if (!row) return false;
+  await changeNightRow(row, Object.fromEntries(PART_COLUMNS[part].map((column) => [column, ""])));
+  return true;
+}
 
 // --- Dream signs -----------------------------------------------------------
 
@@ -310,6 +365,14 @@ export async function listWeeks(): Promise<Week[]> {
     .filter((row) => row.values.Woche)
     .map(rowToWeek)
     .sort((a, b) => b.start.localeCompare(a.start));
+}
+
+/** Deletes a weekly review. False when there is none for that week. */
+export async function deleteWeek(start: string): Promise<boolean> {
+  const row = (await readRows(WEEKS, WEEK_COLUMNS)).find((candidate) => candidate.values.Woche === start);
+  if (!row) return false;
+  await deleteRow(WEEKS, WEEK_COLUMNS, row);
+  return true;
 }
 
 export async function saveWeek(week: Week): Promise<void> {

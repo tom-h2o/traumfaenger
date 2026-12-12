@@ -1,0 +1,47 @@
+.night {
+  gap: 0.6rem;
+}
+
+.night h2 {
+  margin-top: 0.75rem;
+}
+
+.item {
+  gap: 0.5rem;
+}
+
+.kind {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.title {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.said summary {
+  cursor: pointer;
+  color: var(--text-dim);
+  font-size: 0.875rem;
+  padding: 0.35rem 0;
+}
+
+.said p {
+  margin-top: 0.35rem;
+}
+
+.foot {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem;
+  margin: 0 -1rem -0.5rem;
+}

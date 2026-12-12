@@ -41,6 +41,8 @@ export const postJson = <T>(path: string, body: unknown = {}) =>
     body: JSON.stringify(body),
   });
 
+export const deleteJson = <T>(path: string) => send<T>(path, { method: "DELETE" });
+
 export const postAudio = <T>(path: string, audio: Blob) =>
   send<T>(path, {
     method: "POST",

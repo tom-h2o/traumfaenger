@@ -25,6 +25,8 @@ type Backend = {
   table(tab: string): Promise<string[][]>;
   append(tab: string, row: Cell[]): Promise<void>;
   update(tab: string, rowNumber: number, row: Cell[]): Promise<void>;
+  /** Takes a row out of the tab; the rows below move up. */
+  remove(tab: string, rowNumber: number): Promise<void>;
   /** Replaces every row below the header. */
   replace(tab: string, rows: Cell[][]): Promise<void>;
 };
@@ -93,9 +95,6 @@ export function firstFreeRow(all: unknown[][]): number | null {
   return index > 0 ? index + 1 : null;
 }
 
-// One append per tab at a time, so that two of them never pick the same free row.
-const appends = new Map<string, Promise<void>>();
-
 const googleBackend: Backend = {
   async header(tab) {
     const meta = await sheets("?fields=sheets.properties.title");
@@ -122,29 +121,46 @@ const googleBackend: Backend = {
     const data = await sheets(`/values/${range(tab)}`);
     return (data.values ?? []) as string[][];
   },
-  append(tab, row) {
-    const turn = (appends.get(tab) ?? Promise.resolve()).then(async () => {
-      // Google's own append treats prepared rows as data, for example a column of
-      // unticked checkboxes reaching down to row 1000, and would write below them,
-      // far out of sight. So the first row that is really free is looked up here.
-      const data = await sheets(`/values/${range(tab)}?valueRenderOption=UNFORMATTED_VALUE`);
-      const free = firstFreeRow((data.values ?? []) as unknown[][]);
-      if (free !== null) return googleBackend.update(tab, free, row);
-      await sheets(`/values/${range(tab, "A1")}:append?${RAW}&insertDataOption=INSERT_ROWS`, {
-        method: "POST",
-        body: { values: [row] },
-      });
+  async append(tab, row) {
+    // Google's own append treats prepared rows as data, for example a column of
+    // unticked checkboxes reaching down to row 1000, and would write below them,
+    // far out of sight. So the first row that is really free is looked up here.
+    const data = await sheets(`/values/${range(tab)}?valueRenderOption=UNFORMATTED_VALUE`);
+    const free = firstFreeRow((data.values ?? []) as unknown[][]);
+    if (free !== null) return googleBackend.update(tab, free, row);
+    await sheets(`/values/${range(tab, "A1")}:append?${RAW}&insertDataOption=INSERT_ROWS`, {
+      method: "POST",
+      body: { values: [row] },
     });
-    appends.set(
-      tab,
-      turn.catch(() => undefined),
-    );
-    return turn;
   },
   async update(tab, rowNumber, row) {
     await sheets(`/values/${range(tab, `A${rowNumber}`)}?${RAW}`, {
       method: "PUT",
       body: { values: [row] },
+    });
+  },
+  async remove(tab, rowNumber) {
+    const meta = await sheets("?fields=sheets.properties(sheetId,title)");
+    const found = meta.sheets?.find(
+      (s: { properties: { title: string } }) => s.properties.title === tab,
+    );
+    if (!found) return;
+    await sheets(":batchUpdate", {
+      method: "POST",
+      body: {
+        requests: [
+          {
+            deleteDimension: {
+              range: {
+                sheetId: found.properties.sheetId,
+                dimension: "ROWS",
+                startIndex: rowNumber - 1,
+                endIndex: rowNumber,
+              },
+            },
+          },
+        ],
+      },
     });
   },
   async replace(tab, rows) {
@@ -202,6 +218,7 @@ const localBackend: Backend = {
       const before = d[tab].rows[rowNumber - 2] ?? [];
       d[tab].rows[rowNumber - 2] = row.map((cell, i) => cell ?? before[i] ?? "");
     }),
+  remove: (tab, rowNumber) => changeLocal((d) => void d[tab].rows.splice(rowNumber - 2, 1)),
   replace: (tab, rows) =>
     changeLocal((d) => void (d[tab].rows = rows.map((row) => row.map((cell) => cell ?? "")))),
 };
@@ -291,9 +308,44 @@ export function readRows(tab: string, columns: readonly string[]): Promise<Store
   });
 }
 
+// One change per tab at a time. Two appends must not pick the same free row,
+// and a row must not move, because one above it was deleted, between being
+// found and being written.
+const turns = new Map<string, Promise<unknown>>();
+
+function inTurn<T>(tab: string, work: () => Promise<T>): Promise<T> {
+  const turn = (turns.get(tab) ?? Promise.resolve()).then(work);
+  turns.set(
+    tab,
+    turn.catch(() => undefined),
+  );
+  return turn;
+}
+
+/**
+ * Where a row that was read earlier is now, or null when it is gone. Deleting
+ * a row moves those below it up, so a row number may be out of date by the
+ * time it is used. The first of the app's columns identifies a row (ID, date,
+ * week, name of the setting).
+ */
+async function locate(
+  tab: string,
+  columns: readonly string[],
+  stored: StoredRow,
+): Promise<number | null> {
+  const key = columns[0];
+  const wanted = stored.values[key];
+  const rows = await readRows(tab, columns);
+  if (rows.some((row) => row.rowNumber === stored.rowNumber && row.values[key] === wanted))
+    return stored.rowNumber;
+  const moved = wanted ? rows.filter((row) => row.values[key] === wanted) : [];
+  if (moved.length > 1) throw new Error(`"${tab}" holds "${wanted}" more than once.`);
+  return moved[0]?.rowNumber ?? null;
+}
+
 export function appendRow(tab: string, columns: readonly string[], values: Row): Promise<void> {
-  return withHeader(tab, columns, (header) =>
-    backend().append(tab, toCells(header, columns, values)),
+  return inTurn(tab, () =>
+    withHeader(tab, columns, (header) => backend().append(tab, toCells(header, columns, values))),
   );
 }
 
@@ -304,21 +356,39 @@ export function updateRow(
   stored: StoredRow,
   changes: Row,
 ): Promise<void> {
-  return withHeader(tab, columns, (header) =>
-    backend().update(
-      tab,
-      stored.rowNumber,
-      toCells(header, columns, { ...stored.values, ...changes }),
-    ),
+  return inTurn(tab, () =>
+    withHeader(tab, columns, async () => {
+      const rowNumber = await locate(tab, columns, stored);
+      if (rowNumber === null) throw new Error(`A row of "${tab}" was deleted before it was changed.`);
+      // locate has read the tab, so this is the header as it is now.
+      const header = await ensureHeader(tab, columns);
+      await backend().update(tab, rowNumber, toCells(header, columns, { ...stored.values, ...changes }));
+    }),
+  );
+}
+
+/**
+ * Deletes a stored row; a row that is already gone counts as deleted. Read the
+ * rows again afterwards: those below it have moved up.
+ */
+export function deleteRow(tab: string, columns: readonly string[], stored: StoredRow): Promise<void> {
+  return inTurn(tab, () =>
+    withHeader(tab, columns, async () => {
+      // Looked up inside, so that a second try never deletes the row that moved up.
+      const rowNumber = await locate(tab, columns, stored);
+      if (rowNumber !== null) await backend().remove(tab, rowNumber);
+    }),
   );
 }
 
 /** Replaces the whole content of a tab that the app computes itself. */
 export function replaceRows(tab: string, columns: readonly string[], rows: Row[]): Promise<void> {
-  return withHeader(tab, columns, (header) =>
-    backend().replace(
-      tab,
-      rows.map((values) => toCells(header, columns, values)),
+  return inTurn(tab, () =>
+    withHeader(tab, columns, (header) =>
+      backend().replace(
+        tab,
+        rows.map((values) => toCells(header, columns, values)),
+      ),
     ),
   );
 }

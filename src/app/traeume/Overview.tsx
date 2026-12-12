@@ -64,9 +64,14 @@ export function Overview() {
     <main className="page">
       <header className="row spread">
         <h1>Übersicht</h1>
-        <a href="/" className="btn btn-quiet">
-          Schließen
-        </a>
+        <span className="row" style={{ gap: 0 }}>
+          <a href="/logbuch" className="btn btn-quiet">
+            Logbuch
+          </a>
+          <a href="/" className="btn btn-quiet">
+            Schließen
+          </a>
+        </span>
       </header>
 
       {state.name === "loading" && <p className="dim" role="status">Lädt …</p>}

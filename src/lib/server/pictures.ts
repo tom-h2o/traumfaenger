@@ -22,6 +22,8 @@ let google: GoogleGenAI | null = null;
 const gemini = () => (google ??= new GoogleGenAI({ apiKey: requireEnv("GOOGLE_API_KEY") }));
 
 const fileName = (id: string, version: string) => `bilder/${id}/${version}.webp`;
+const PICTURE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PICTURE_VERSION = /^[a-z0-9]{1,16}$/;
 
 /** The stored file a dream's picture link points at. */
 function storedVersion(dream: Dream): string | null {
@@ -96,6 +98,25 @@ export async function drawPicture(dream: Dream, origin: string): Promise<Dream> 
   const before = storedVersion(dream);
   if (before) await removeFile(fileName(dream.id, before)).catch(() => undefined);
   return updated;
+}
+
+/** Removes the stored picture a dream's link points at, if there is one. */
+export async function removePicture(dream: Dream): Promise<void> {
+  if (!dream.imageUrl) return;
+  let params: URLSearchParams;
+  try {
+    params = new URL(dream.imageUrl, "https://app.invalid").searchParams;
+  } catch {
+    // A link written by hand that is no address: there is nothing to remove.
+    return;
+  }
+  const id = params.get("id");
+  const version = params.get("v");
+  // The link stands in a sheet that can be edited by hand: only what looks like
+  // one of our own pictures is removed.
+  if (id && version && PICTURE_ID.test(id) && PICTURE_VERSION.test(version)) {
+    await removeFile(fileName(id, version));
+  }
 }
 
 export function readPicture(id: string, version: string): Promise<StoredFile | null> {

@@ -16,6 +16,7 @@ const PAGES = [
   "/woche",
   "/traeume",
   "/traum",
+  "/logbuch",
   "/einstellungen",
   "/anleitung",
   "/admin",

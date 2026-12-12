@@ -3,8 +3,15 @@ import { z } from "zod";
 import { isNightNote, type Dream } from "@/lib/dream";
 import { api, HttpError, json } from "@/lib/server/api";
 import { draftEntry, fallbackTitle } from "@/lib/server/dreams";
-import { listDreams, listNights, rewriteSigns, saveDream, setNight } from "@/lib/server/journal";
-import { drawPicture } from "@/lib/server/pictures";
+import {
+  deleteDream,
+  listDreams,
+  listNights,
+  rewriteSigns,
+  saveDream,
+  setNight,
+} from "@/lib/server/journal";
+import { drawPicture, removePicture } from "@/lib/server/pictures";
 import { loadSettings } from "@/lib/server/settings";
 import { dateSchema, followUpsSchema, parseBody, transcriptSchema } from "@/lib/server/validate";
 
@@ -91,4 +98,24 @@ export const POST = api(async ({ request, origin }) => {
   });
 
   return json({ dream, complete: draft !== null, drawing });
+});
+
+/** Deletes a dream or a night note for good, with its picture. */
+export const DELETE = api(async ({ request }) => {
+  const id = new URL(request.url).searchParams.get("id") ?? "";
+  const dream = await deleteDream(id);
+  if (!dream) throw new HttpError(404, "Dieser Eintrag wurde nicht gefunden.");
+  after(async () => {
+    try {
+      await removePicture(dream);
+    } catch (error) {
+      console.error("Traumbild konnte nicht entfernt werden", error);
+    }
+    try {
+      await rewriteSigns(await listDreams());
+    } catch (error) {
+      console.error("Traumzeichen konnten nicht aktualisiert werden", error);
+    }
+  });
+  return json({ ok: true });
 });
