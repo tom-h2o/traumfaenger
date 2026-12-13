@@ -41,7 +41,7 @@ export function Gallery() {
       {state.name === "failed" && <Failed>{state.message}</Failed>}
 
       {state.name === "ready" && pictures.length === 0 && (
-        <section className="glass card stack">
+        <section className="card stack">
           <h2>Noch keine Bilder</h2>
           <p className="dim">
             Zu jedem Traum, den du morgens erzählst, entsteht eine Skizze, solange die Traumbilder in den

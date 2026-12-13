@@ -93,7 +93,7 @@ function Clips() {
 
   if (!overview) {
     return (
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Feste Audiotexte</h2>
         {error ? <Failed>{error}</Failed> : <p className="dim loading" role="status">Lädt …</p>}
       </section>
@@ -105,7 +105,7 @@ function Clips() {
   const busy = working !== null;
 
   return (
-    <section className="glass card stack">
+    <section className="card stack">
       <h2>Feste Audiotexte</h2>
       <p className="dim small">
         Ansagen und Übungen, die immer gleich klingen. Sie werden einmal für deine Stimme erzeugt
@@ -216,7 +216,7 @@ function UsageCard() {
     : "";
 
   return (
-    <section className="glass card stack">
+    <section className="card stack">
       <h2>Verbrauch</h2>
       {failed && <Failed>Der Verbrauch konnte nicht geladen werden.</Failed>}
       {!usage && !failed && <p className="dim loading" role="status">Lädt …</p>}
@@ -340,7 +340,7 @@ function Passkeys() {
     }, "Der Code konnte nicht erneuert werden.");
 
   return (
-    <section className="glass card stack">
+    <section className="card stack">
       <h2>Passkeys</h2>
       {!passkeys && !error && <p className="dim loading" role="status">Lädt …</p>}
       {passkeys?.map((passkey, index) => (
@@ -360,7 +360,7 @@ function Passkeys() {
           )}
         </div>
       ))}
-      <button className="btn glass btn-wide" disabled={busy} onClick={add}>
+      <button className="btn btn-tonal btn-wide" disabled={busy} onClick={add}>
         Weiteren Passkey anlegen
       </button>
       <button className="btn btn-quiet btn-wide" disabled={busy} onClick={renew}>
@@ -405,13 +405,13 @@ function Export() {
   }
 
   return (
-    <section className="glass card stack">
+    <section className="card stack">
       <h2>Export</h2>
       <p className="dim small">
         Alle Träume, Nächte, Wochenrückblicke und Einstellungen als eine Datei. Die Bilder bleiben
         im Speicher der App.
       </p>
-      <button className="btn glass btn-wide" disabled={state === "working"} onClick={save}>
+      <button className="btn btn-tonal btn-wide" disabled={state === "working"} onClick={save}>
         {state === "working" ? "Wird zusammengestellt …" : "Alles exportieren"}
       </button>
       {state === "failed" && <p className="error" role="alert">Der Export hat nicht geklappt.</p>}

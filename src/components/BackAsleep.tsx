@@ -30,13 +30,13 @@ export function BackAsleep({ date, brief = false }: { date: string; brief?: bool
     );
   }
   return (
-    <section className={`glass card stack ${brief ? styles.brief : ""}`}>
+    <section className={`card stack ${brief ? styles.brief : ""}`}>
       <p>{brief ? "Nach der Übung schnell wieder eingeschlafen?" : "Bist du nach der Nachtübung schnell wieder eingeschlafen?"}</p>
       <div className="row">
-        <button className="btn glass grow" onClick={() => answer(true)} disabled={state === "saving"}>
+        <button className="btn btn-tonal grow" onClick={() => answer(true)} disabled={state === "saving"}>
           Unter 10 Minuten
         </button>
-        <button className="btn glass grow" onClick={() => answer(false)} disabled={state === "saving"}>
+        <button className="btn btn-tonal grow" onClick={() => answer(false)} disabled={state === "saving"}>
           Es hat gedauert
         </button>
       </div>

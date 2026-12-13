@@ -107,7 +107,7 @@ export function DeviceTest() {
     <Sheet parent="/einstellungen" parentName="Einstellungen">
       <h1>Gerätetest</h1>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Wo läuft diese Seite?</h2>
         {facts ? (
           <>
@@ -127,7 +127,7 @@ export function DeviceTest() {
         )}
       </section>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Test 1: Kurzbefehl</h2>
         <p className="dim">
           Öffne diese Seite zuerst aus der Homescreen-App und merk dir das Kennwort oben. Leg dann in
@@ -149,10 +149,10 @@ export function DeviceTest() {
         </p>
       </section>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Test 2: Mikrofon</h2>
         <p className="dim">Nimmt {MIC_SECONDS} Sekunden auf. Sprich leise, wie nachts im Bett.</p>
-        <button className="btn glass" onClick={testMicrophone} disabled={mic.state === "recording" || !facts?.recording}>
+        <button className="btn btn-tonal" onClick={testMicrophone} disabled={mic.state === "recording" || !facts?.recording}>
           {mic.state === "recording" ? "Nimmt auf …" : "Aufnahme testen"}
         </button>
         {facts && !facts.recording && <p className="error">Dieser Browser kann keinen Ton aufnehmen.</p>}
@@ -165,25 +165,25 @@ export function DeviceTest() {
         )}
       </section>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Test 3: Bildschirm wach halten</h2>
         <p className="dim">
           Tippe und leg das iPhone eine Minute hin. Bleibt der Bildschirm an, kann die App verhindern,
           dass sich das Handy mitten in einer Aufnahme sperrt.
         </p>
-        <button className="btn glass" onClick={testWakeLock} disabled={awake === "on"}>
+        <button className="btn btn-tonal" onClick={testWakeLock} disabled={awake === "on"}>
           {awake === "on" ? "Bildschirm bleibt an" : "Wach halten"}
         </button>
         {awake === "unavailable" && <p className="error">Wird von diesem Browser nicht unterstützt.</p>}
       </section>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Test 4: Ton</h2>
         <p className="dim">
           Prüfe das einmal mit und einmal ohne Stummschalter. Die App meldet ihren Ton als Wiedergabe
           an, damit der Schalter ihn nicht stumm stellt.
         </p>
-        <button className="btn glass" onClick={testSound}>
+        <button className="btn btn-tonal" onClick={testSound}>
           Ton abspielen
         </button>
         {sound && <p className="small">{sound}</p>}

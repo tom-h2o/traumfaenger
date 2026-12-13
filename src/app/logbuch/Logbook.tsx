@@ -238,7 +238,7 @@ export function Logbook() {
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "failed" && <Failed>{state.message}</Failed>}
       {state.name === "ready" && groups.length === 0 && (
-        <section className="glass card stack">
+        <section className="card stack">
           <h2>Noch nichts festgehalten</h2>
           <p className="dim">Sobald du etwas erzählst oder notierst, erscheint es hier.</p>
         </section>

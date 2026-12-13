@@ -7,6 +7,11 @@
   --text-dim: rgba(230, 223, 208, 0.62);
   --text-faint: rgba(230, 223, 208, 0.38);
 
+  /* What lies on a page: a card is a solid tint, and what can be tapped on it is a shade lighter. */
+  --card: #1c2250;
+  --raise: rgba(230, 223, 208, 0.09);
+
+  /* Glass is kept for what floats above a page. */
   --glass: rgba(255, 255, 255, 0.055);
   --glass-edge: rgba(230, 223, 208, 0.16);
   --glass-blur: 18px;
@@ -121,6 +126,8 @@ input {
   --text-dim: rgba(230, 223, 208, 0.57);
   --text-faint: rgba(230, 223, 208, 0.3);
   --amber: #c99f5d;
+  --card: #181d42;
+  --raise: rgba(230, 223, 208, 0.07);
   --glass: rgba(255, 255, 255, 0.035);
   --glass-edge: rgba(230, 223, 208, 0.11);
   --glow: 0.55;
@@ -131,6 +138,8 @@ input {
   --text-dim: rgba(230, 223, 208, 0.3);
   --text-faint: rgba(230, 223, 208, 0.18);
   --amber: #7d6540;
+  --card: #10132a;
+  --raise: rgba(230, 223, 208, 0.05);
   --glass: rgba(255, 255, 255, 0.02);
   --glass-edge: rgba(230, 223, 208, 0.07);
   --glow: 0.25;
@@ -250,8 +259,11 @@ input {
   max-width: calc(100vw - 2.5rem);
   padding: 0.35rem 0.9rem;
   border-radius: 999px;
-  background: rgba(14, 17, 38, 0.92);
-  border: 1px solid var(--glass-edge);
+  background: rgba(30, 36, 80, 0.62);
+  border: 1px solid rgba(230, 223, 208, 0.18);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow: 0 8px 28px rgba(4, 6, 18, 0.45);
   font-size: 0.875rem;
   text-align: center;
   pointer-events: none;
@@ -321,8 +333,17 @@ input {
   color: var(--amber);
 }
 
-/* --- Glass --------------------------------------------------------------- */
+/* --- Surfaces ------------------------------------------------------------ */
 
+/* A card lies on the page: one solid tint, no edge, nothing shining through. */
+.card {
+  padding: 1.25rem;
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+/* Glass is for the few things that float above a page: the way out, the word
+   about what just happened, the buttons of a running mode and of the start screen. */
 .glass {
   background: linear-gradient(160deg, rgba(232, 184, 107, 0.07), transparent 45%), var(--glass);
   border: 1px solid var(--glass-edge);
@@ -335,15 +356,13 @@ input {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .glass {
+  .glass,
+  .toast,
+  .exit {
     background: #171b38;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
-}
-
-.card {
-  padding: 1.25rem;
 }
 
 /* --- Buttons ------------------------------------------------------------- */
@@ -389,6 +408,12 @@ input {
   min-height: 2.75rem;
   padding: 0.5rem 1.1rem;
   font-size: 0.97rem;
+}
+
+/* The second choice on a card: a shade lighter than the card, without an edge. */
+.btn-tonal {
+  background: var(--raise);
+  border: none;
 }
 
 /* Plain words, where a row of them is the navigation itself. */

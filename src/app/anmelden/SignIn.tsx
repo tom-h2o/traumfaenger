@@ -152,10 +152,10 @@ export function SignIn() {
             Mit diesem Code richtest du einen neuen Passkey ein, falls du dein iPhone wechselst oder
             verlierst. Er wird nur jetzt angezeigt. Leg ihn sicher ab, zum Beispiel im Passwortmanager.
           </p>
-          <p className="glass card" style={{ fontFamily: "ui-monospace, monospace", userSelect: "all" }}>
+          <p className="card" style={{ fontFamily: "ui-monospace, monospace", userSelect: "all" }}>
             {view.code}
           </p>
-          <button className="btn glass" onClick={() => navigator.clipboard?.writeText(view.code)}>
+          <button className="btn btn-tonal" onClick={() => navigator.clipboard?.writeText(view.code)}>
             Kopieren
           </button>
           <button className="btn btn-primary btn-wide" onClick={() => window.location.replace(destination())}>

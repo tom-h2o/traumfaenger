@@ -8,8 +8,7 @@
 
 .pieces {
   border-radius: var(--radius);
-  border: 1px solid var(--glass-edge);
-  background: var(--glass);
+  background: var(--card);
 }
 
 .item {

@@ -12,7 +12,7 @@
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   border-radius: 999px;
-  border: 1px solid var(--glass-edge);
+  background: var(--raise);
   color: var(--text);
   font-size: 0.9375rem;
 }
@@ -25,8 +25,7 @@
 
 .numbers {
   border-radius: var(--radius);
-  border: 1px solid var(--glass-edge);
-  background: var(--glass);
+  background: var(--card);
 }
 
 .numbers summary {
@@ -147,8 +146,7 @@
   padding: 0;
   list-style: none;
   border-radius: var(--radius);
-  border: 1px solid var(--glass-edge);
-  background: var(--glass);
+  background: var(--card);
   overflow: hidden;
 }
 

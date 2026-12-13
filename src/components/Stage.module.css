@@ -104,8 +104,7 @@
   max-width: 22rem;
   padding: 0.75rem 1rem;
   border-radius: 1rem;
-  border: 1px solid var(--glass-edge);
-  background: var(--glass);
+  background: var(--card);
   text-align: left;
 }
 

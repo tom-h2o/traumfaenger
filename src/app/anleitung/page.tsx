@@ -160,7 +160,7 @@ export default function Page() {
       <Sheet parent="/einstellungen" parentName="Einstellungen" from={OPENED_FROM}>
         <h1>Anleitung</h1>
 
-        <section className="glass card stack">
+        <section className="card stack">
           <h2>Kurz gesagt</h2>
           <p>
             Traumfänger ist dein privates Traumtagebuch. Du schreibst nichts, du sprichst: Die App
@@ -197,7 +197,7 @@ export default function Page() {
           ))}
         </nav>
 
-        <section id="bedienung" className={`glass card stack ${styles.topic}`}>
+        <section id="bedienung" className={`card stack ${styles.topic}`}>
           <h2>So bedienst du die App</h2>
           <List
             items={[
@@ -225,7 +225,7 @@ export default function Page() {
         </section>
 
         {MODES.map((mode) => (
-          <section key={mode.id} id={mode.id} className={`glass card stack ${styles.topic}`}>
+          <section key={mode.id} id={mode.id} className={`card stack ${styles.topic}`}>
             <div>
               <h2>{mode.name}</h2>
               <p className="dim">{mode.purpose}</p>
@@ -245,14 +245,14 @@ export default function Page() {
             <h3 className={styles.sub}>Gut zu wissen</h3>
             <List items={mode.notes} />
             {mode.path && (
-              <BackLink to={mode.path.split("?")[0]} className="btn glass btn-wide">
+              <BackLink to={mode.path.split("?")[0]} className="btn btn-tonal btn-wide">
                 {mode.name} öffnen
               </BackLink>
             )}
           </section>
         ))}
 
-        <section id="tagebuch" className={`glass card stack ${styles.topic}`}>
+        <section id="tagebuch" className={`card stack ${styles.topic}`}>
           <h2>Tagebuch und Einträge</h2>
           <List
             items={[
@@ -268,12 +268,12 @@ export default function Page() {
               "Löschen ist endgültig und gilt auch für das Google Sheet. Bei einem Traum verschwindet das Bild mit. Einen Eintrag kannst du auch ganz unten in seiner Ansicht löschen.",
             ]}
           />
-          <a href="/traeume" className="btn glass btn-wide">
+          <a href="/traeume" className="btn btn-tonal btn-wide">
             Tagebuch öffnen
           </a>
         </section>
 
-        <section id="einstellungen" className={`glass card stack ${styles.topic}`}>
+        <section id="einstellungen" className={`card stack ${styles.topic}`}>
           <h2>Einstellungen und Admin-Bereich</h2>
           <List
             items={[
@@ -284,12 +284,12 @@ export default function Page() {
               "Dort findest du auch den Verbrauch des Monats, deine Passkeys, einen neuen Wiederherstellungscode und den Export aller Daten als Datei.",
             ]}
           />
-          <BackLink to="/einstellungen" className="btn glass btn-wide">
+          <BackLink to="/einstellungen" className="btn btn-tonal btn-wide">
             Einstellungen öffnen
           </BackLink>
         </section>
 
-        <section id="kurzbefehle" className={`glass card stack ${styles.topic}`}>
+        <section id="kurzbefehle" className={`card stack ${styles.topic}`}>
           <h2>Kurzbefehle: die App von selbst öffnen</h2>
           <p className="dim">
             Die App kann sich nicht selbst starten. Das übernimmt die Kurzbefehle-App des iPhones
@@ -320,7 +320,7 @@ export default function Page() {
           </p>
         </section>
 
-        <section id="offline" className={`glass card stack ${styles.topic}`}>
+        <section id="offline" className={`card stack ${styles.topic}`}>
           <h2>Ohne Verbindung</h2>
           <List
             items={[
@@ -332,7 +332,7 @@ export default function Page() {
           />
         </section>
 
-        <section id="daten" className={`glass card stack ${styles.topic}`}>
+        <section id="daten" className={`card stack ${styles.topic}`}>
           <h2>Wo deine Daten liegen</h2>
           <List
             items={[

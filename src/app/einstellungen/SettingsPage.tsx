@@ -154,7 +154,7 @@ export function SettingsPage() {
         {status === "failed" && "Das Speichern hat nicht geklappt. Prüfe die Verbindung."}
       </p>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Stimme</h2>
         {voices.name === "loading" && <p className="dim" role="status">Stimmen werden geladen …</p>}
         {voices.name === "none" && (
@@ -196,7 +196,7 @@ export function SettingsPage() {
           );
         })}
         {!all && list.length > FEW && (
-          <button className="btn glass" onClick={() => setAll(true)}>
+          <button className="btn btn-tonal" onClick={() => setAll(true)}>
             Alle {list.length} Stimmen zeigen
           </button>
         )}
@@ -212,7 +212,7 @@ export function SettingsPage() {
         )}
       </section>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Sprachausgabe</h2>
         {MODES.map((mode) => (
           <div key={mode} className="stack" style={{ gap: "0.35rem" }}>
@@ -278,7 +278,7 @@ export function SettingsPage() {
         </p>
       </section>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <h2>Nachtübung</h2>
         <p className="dim small">Welche Übung die Nachtübung mit dir macht. Nachts musst du dann nichts entscheiden.</p>
         <div className="segments" role="group" aria-label="Standardübung">
@@ -295,7 +295,7 @@ export function SettingsPage() {
         <p className="dim small">{EXERCISES.find(({ id }) => id === settings.exercise)?.hint}</p>
       </section>
 
-      <section className="glass card stack">
+      <section className="card stack">
         <div className="row spread">
           <span id="traumbilder">
             <strong>Traumbilder</strong>
@@ -313,10 +313,10 @@ export function SettingsPage() {
       </section>
 
       <nav className="stack" aria-label="Weiteres">
-        <a href="/admin" className="btn glass btn-wide">
+        <a href="/admin" className="btn btn-tonal btn-wide">
           Admin-Bereich
         </a>
-        <a href="/test" className="btn glass btn-wide">
+        <a href="/test" className="btn btn-tonal btn-wide">
           Gerätetest
         </a>
         <button className="btn btn-quiet btn-wide" onClick={signOut}>

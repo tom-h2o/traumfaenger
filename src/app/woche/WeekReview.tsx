@@ -64,7 +64,7 @@ function sentences(text: string, limit = 500): string[] {
 
 function Review({ week }: { week: Week }) {
   return (
-    <section className="glass card stack">
+    <section className="card stack">
       <h2>{range(week.start)}</h2>
       <p>{week.summary}</p>
       {week.newSigns.length > 0 && (
@@ -366,7 +366,7 @@ export function WeekReview() {
       {phase.name === "failed" && <Failed>{phase.message}</Failed>}
 
       {phase.name === "open" && (
-        <section className="glass card stack">
+        <section className="card stack">
           <h2>{range(phase.start)}</h2>
           <p className="dim">
             Ein kurzes Gespräch von zwei, drei Minuten: Ich fasse deine Träume der Woche zusammen,

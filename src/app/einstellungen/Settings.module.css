@@ -4,12 +4,11 @@
   gap: 0.5rem;
   padding: 0.25rem 0.25rem 0.25rem 0.9rem;
   border-radius: 1rem;
-  border: 1px solid var(--glass-edge);
-  transition: border-color 0.2s var(--ease), background 0.2s var(--ease);
+  background: var(--raise);
+  transition: background 0.2s var(--ease);
 }
 
 .voice[data-chosen="true"] {
-  border-color: rgba(232, 184, 107, 0.6);
   background: var(--amber-soft);
 }
 
@@ -54,8 +53,8 @@
   gap: 1rem;
   min-height: 3.5rem;
   padding: 0.75rem 1.25rem;
-  border-radius: var(--radius, 1.25rem);
-  border: 1px solid var(--glass-edge);
+  border-radius: var(--radius);
+  background: var(--card);
   color: var(--text);
 }
 

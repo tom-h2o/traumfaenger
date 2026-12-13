@@ -206,7 +206,7 @@ export function Overview() {
       )}
 
       {dreams && dreams.length === 0 && (
-        <section className="glass card stack">
+        <section className="card stack">
           <h2>Noch keine Träume</h2>
           <p className="dim">Erzähl morgen früh deinen ersten Traum, dann erscheint er hier.</p>
         </section>

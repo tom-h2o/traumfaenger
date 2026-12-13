@@ -24,7 +24,7 @@ export function DreamCard({
   const note = isNightNote(dream);
   const title = note ? "Nachtnotiz" : dream.title;
   return (
-    <article className={`glass card ${styles.card}`}>
+    <article className={`card ${styles.card}`}>
       {picture}
       <header>
         <p className="dim small">

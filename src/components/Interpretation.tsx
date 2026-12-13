@@ -23,7 +23,7 @@ export function Interpretation({ dream, onDream }: { dream: Dream; onDream: (dre
 
   if (dream.interpretation) {
     return (
-      <section className="glass card stack">
+      <section className="card stack">
         <div>
           <h2>Deutung</h2>
           <p className="dim small">Eine Spekulation, kein Befund.</p>
@@ -42,7 +42,7 @@ export function Interpretation({ dream, onDream }: { dream: Dream; onDream: (dre
   }
   return (
     <div className="stack" style={{ gap: "0.25rem", alignItems: "center" }}>
-      <button className="btn glass btn-wide" onClick={ask} disabled={state === "busy"}>
+      <button className="btn btn-tonal btn-wide" onClick={ask} disabled={state === "busy"}>
         {state === "busy" ? "Schreibe eine Deutung …" : "Deutung anfragen"}
       </button>
       {state === "failed" && (

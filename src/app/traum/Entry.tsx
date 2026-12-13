@@ -133,7 +133,7 @@ export function Entry() {
           )}
 
           {isUnwritten(dream) && (
-            <section className="glass card stack">
+            <section className="card stack">
               <h2>Noch nicht ausformuliert</h2>
               <p className="dim">
                 Dieser Traum wurde so gespeichert, wie du ihn erzählt hast. Zusammenfassung und
@@ -153,13 +153,13 @@ export function Entry() {
           {!note && !isUnwritten(dream) && <Interpretation dream={dream} onDream={show} />}
 
           {dream.nightNote && !note && (
-            <section className="glass card stack">
+            <section className="card stack">
               <h2>Nachtnotiz</h2>
               <p className="dim">{dream.nightNote}</p>
             </section>
           )}
           {dream.transcript && (
-            <section className="glass card stack">
+            <section className="card stack">
               <h2>Was du erzählt hast</h2>
               <p className="dim" style={{ whiteSpace: "pre-wrap" }}>
                 {dream.transcript}
