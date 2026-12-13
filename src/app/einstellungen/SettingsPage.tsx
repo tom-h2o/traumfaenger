@@ -16,6 +16,7 @@ import {
   type Settings,
 } from "@/lib/settings";
 import styles from "./Settings.module.css";
+import { Sheet } from "@/components/Sheet";
 
 type VoiceOption = { id: string; name: string; gender: string; description: string; german: boolean };
 
@@ -110,9 +111,10 @@ export function SettingsPage() {
 
   if (!settings) {
     return (
-      <main className="page">
+      <Sheet>
+        <h1>Einstellungen</h1>
         <p className="dim loading" role="status">Lädt …</p>
-      </main>
+      </Sheet>
     );
   }
 
@@ -124,13 +126,8 @@ export function SettingsPage() {
   const speaks = voices.name === "ready";
 
   return (
-    <main className="page">
-      <header className="row spread">
-        <h1>Einstellungen</h1>
-        <a href="/" className="btn btn-quiet">
-          Schließen
-        </a>
-      </header>
+    <Sheet>
+      <h1>Einstellungen</h1>
 
       <p className={`small ${status === "failed" ? "error" : "dim"} ${styles.status}`} role="status">
         {status === "saving" && "Speichert …"}
@@ -310,6 +307,6 @@ export function SettingsPage() {
           Abmelden
         </button>
       </nav>
-    </main>
+    </Sheet>
   );
 }

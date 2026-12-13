@@ -33,6 +33,18 @@
   font-size: 2rem;
 }
 
+/* On a short screen the button moves closer together, so that its name stays above the way out. */
+@media (max-height: 700px) {
+  .ring {
+    gap: 0.6rem;
+    padding: 0.25rem 1rem;
+  }
+
+  .ringLabel {
+    font-size: 1.75rem;
+  }
+}
+
 /* The whole screen is the button: nobody should have to aim half asleep. */
 .stage {
   position: fixed;

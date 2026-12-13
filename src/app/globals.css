@@ -31,6 +31,8 @@ html {
   height: 100%;
   background: var(--night);
   -webkit-text-size-adjust: 100%;
+  /* No rubber band: a pull at the top belongs to the view, which closes with it. */
+  overscroll-behavior-y: none;
 }
 
 body {
@@ -123,6 +125,103 @@ input {
 }
 
 .page[data-theme="nacht"] .glass {
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* --- Sheets --------------------------------------------------------------- */
+
+/* A view on top of the start screen: it leaves a strip of sky above, carries a
+   grabber, and can be pulled down. */
+.sheet {
+  --sheet-top: calc(env(safe-area-inset-top) + 0.6rem);
+  min-height: calc(100dvh - var(--sheet-top));
+  margin-top: var(--sheet-top);
+  padding-top: 2.4rem;
+  /* Room for the way out, which floats above the lower edge. */
+  padding-bottom: calc(env(safe-area-inset-bottom) + 5rem);
+  border-radius: 1.75rem 1.75rem 0 0;
+  box-shadow: 0 -1px 0 var(--glass-edge);
+  background: linear-gradient(180deg, rgba(31, 38, 84, 0.5), rgba(17, 21, 48, 0.3) 26rem);
+  view-transition-name: sheet;
+}
+
+.sheet::before {
+  content: "";
+  position: absolute;
+  top: 0.65rem;
+  left: 50%;
+  width: 2.4rem;
+  height: 0.3rem;
+  margin-left: -1.2rem;
+  border-radius: 999px;
+  background: var(--text-faint);
+}
+
+/* A view that is one centred scene needs less air above it. */
+.sheet.center {
+  padding-top: 2rem;
+}
+
+@media (max-height: 700px) {
+  .sheet.center {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 4.4rem);
+  }
+}
+
+.sheet[data-theme="abend"] {
+  background: linear-gradient(180deg, rgba(31, 38, 84, 0.3), rgba(17, 21, 48, 0.16) 26rem);
+}
+
+.sheet[data-theme="nacht"] {
+  background: rgba(255, 255, 255, 0.012);
+}
+
+/* The one way out of a view, always in the same place under the thumb. It
+   floats above the content, so it is the one thing made of glass here. */
+.exit {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 0.9rem);
+  z-index: 5;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.9rem;
+  padding: 0 1.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 223, 208, 0.22);
+  background: rgba(38, 45, 96, 0.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  box-shadow:
+    0 8px 28px rgba(4, 6, 18, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  color: var(--text);
+  white-space: nowrap;
+  transition:
+    opacity 0.2s var(--ease),
+    transform 0.2s var(--ease);
+  view-transition-name: exit;
+}
+
+.exit:active {
+  transform: translateX(-50%) scale(0.97);
+}
+
+.exit[data-theme="abend"] {
+  color: #cdc6b8;
+  background: rgba(30, 36, 78, 0.42);
+  border-color: rgba(230, 223, 208, 0.15);
+}
+
+/* Nothing bright at night: no glass, hardly an edge. */
+.exit[data-theme="nacht"] {
+  color: rgba(230, 223, 208, 0.5);
+  background: rgba(14, 16, 30, 0.85);
+  border-color: rgba(230, 223, 208, 0.09);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
@@ -226,7 +325,18 @@ input {
   box-shadow: 0 8px 28px rgba(232, 184, 107, 0.28);
 }
 
+/* The quiet kind: an outline, so that it reads as something to tap and not as a caption. */
 .btn-quiet {
+  background: none;
+  border: 1px solid var(--glass-edge);
+  color: var(--text);
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.97rem;
+}
+
+/* Plain words, where a row of them is the navigation itself. */
+.btn-plain {
   background: none;
   border: none;
   color: var(--text-dim);
@@ -397,7 +507,48 @@ input[type="range"] {
   animation: appear 0.3s 0.45s both;
 }
 
+/* From one page to the next: the sky stays, a view rises from the bottom and
+   sinks back into it. Browsers that cannot do this cut, as before. */
+@view-transition {
+  navigation: auto;
+}
+
+@keyframes sheet-rise {
+  from {
+    transform: translateY(100vh);
+  }
+}
+
+@keyframes sheet-sink {
+  to {
+    transform: translateY(100vh);
+  }
+}
+
+::view-transition-group(sheet),
+::view-transition-group(exit) {
+  animation-duration: 0.3s;
+}
+
+/* Only the new page has a view: it rises. Only the old one has: it sinks. */
+::view-transition-new(sheet):only-child {
+  animation: sheet-rise 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+::view-transition-old(sheet):only-child {
+  animation: sheet-sink 0.3s cubic-bezier(0.4, 0, 0.9, 0.6) both;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+
   *,
   *::before,
   *::after {

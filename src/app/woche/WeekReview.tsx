@@ -15,6 +15,7 @@ import { cachedSettings } from "@/lib/client/settings";
 import { openVoice, wait, type Voice } from "@/lib/client/voice";
 import { readingSeconds } from "@/lib/clips";
 import { formatDate, localDate, shiftDate, weekStart, type Week } from "@/lib/dream";
+import { Sheet } from "@/components/Sheet";
 
 type Phase =
   | { name: "loading" }
@@ -298,13 +299,8 @@ export function WeekReview() {
   }
 
   return (
-    <main className="page">
-      <header className="row spread">
-        <h1>Deine Woche</h1>
-        <a href="/" className="btn btn-quiet">
-          Schließen
-        </a>
-      </header>
+    <Sheet>
+      <h1>Deine Woche</h1>
 
       {phase.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {phase.name === "failed" && <p className="error" role="alert">{phase.message}</p>}
@@ -336,6 +332,6 @@ export function WeekReview() {
           ))}
         </>
       )}
-    </main>
+    </Sheet>
   );
 }

@@ -19,6 +19,7 @@ import { clip, EXERCISES } from "@/lib/clips";
 import { nightDate } from "@/lib/dream";
 import type { Exercise } from "@/lib/settings";
 import styles from "./Night.module.css";
+import { Sheet } from "@/components/Sheet";
 
 type Phase =
   | { name: "intro" }
@@ -208,7 +209,7 @@ export function NightPractice() {
             Lieber {other(kind)}
           </button>
           <a href="/" className="btn btn-quiet">
-            Zurück
+            Schließen
           </a>
         </div>
       </main>
@@ -270,14 +271,11 @@ export function NightPractice() {
   }
 
   return (
-    <main className={`page center ${stage.screen}`} data-theme="nacht">
+    <Sheet className={`center ${stage.screen}`} theme="nacht" exitClassName={styles.fadeOut}>
       <div className={styles.fade}>
         <p className={stage.prompt}>Schlaf weiter.</p>
         <p className="dim small">Der Bildschirm geht gleich von selbst aus.</p>
       </div>
-      <a href="/" className={`btn btn-quiet ${styles.fade}`}>
-        Schließen
-      </a>
-    </main>
+    </Sheet>
   );
 }

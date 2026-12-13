@@ -20,6 +20,7 @@ import { cachedSettings, currentSettings } from "@/lib/client/settings";
 import { openVoice, type Voice } from "@/lib/client/voice";
 import { clip } from "@/lib/clips";
 import { localDate, type FollowUp } from "@/lib/dream";
+import { Sheet } from "@/components/Sheet";
 
 type Phase =
   | { name: "intro" }
@@ -468,7 +469,7 @@ export function Morning() {
 
   if (phase.name === "intro") {
     return (
-      <main className={`page center ${stage.screen}`}>
+      <Sheet className={`center ${stage.screen}`}>
         <div className={`stack fade-in ${stage.guide}`}>
           <h1>Guten Morgen</h1>
           <p className="dim">
@@ -491,15 +492,10 @@ export function Morning() {
           )}
         </div>
         <button className={stage.ring} onClick={begin}>
-          <Logo size="min(56vw, 14rem)" />
+          <Logo size="min(56vw, 14rem, 28dvh)" />
           <span className={stage.ringLabel}>Aufnahme starten</span>
         </button>
-        <div className="stack" style={{ alignItems: "center", gap: "0.25rem" }}>
-          <a href="/" className="btn btn-quiet">
-            Zurück
-          </a>
-        </div>
-      </main>
+      </Sheet>
     );
   }
 
@@ -592,7 +588,7 @@ export function Morning() {
     const { saved } = phase;
     const update = (dream: SavedDream["dream"]) => setPhase({ name: "done", saved: { ...saved, dream } });
     return (
-      <main className={`page ${stage.result}`}>
+      <Sheet>
         <div className="stack fade-in">
           <p className="dim small">Gespeichert</p>
           <DreamCard
@@ -608,15 +604,10 @@ export function Morning() {
           {saved.complete && <Interpretation dream={saved.dream} onDream={update} />}
           {context.askBackAsleep && <BackAsleep date={saved.dream.date} />}
         </div>
-        <div className="stack">
-          <a href="/traeume" className="btn btn-primary btn-wide">
-            Zur Übersicht
-          </a>
-          <a href="/" className="btn btn-quiet">
-            Schließen
-          </a>
-        </div>
-      </main>
+        <a href="/traeume" className="btn btn-primary btn-wide">
+          Zur Übersicht
+        </a>
+      </Sheet>
     );
   }
 
@@ -633,21 +624,16 @@ export function Morning() {
         : { title: "Aufnahme nicht möglich", text: phase.message };
 
   return (
-    <main className={`page center ${stage.screen}`}>
+    <Sheet className={`center ${stage.screen}`}>
       <div className={`stack fade-in ${stage.guide}`}>
         <h2>{message.title}</h2>
         <p className="dim">{message.text}</p>
       </div>
-      <div className="stack">
-        {phase.name !== "kept" && (
-          <button className="btn btn-primary" onClick={() => setPhase({ name: "intro" })}>
-            Noch einmal
-          </button>
-        )}
-        <a href="/" className={phase.name === "kept" ? "btn btn-primary" : "btn btn-quiet"}>
-          Zur Startseite
-        </a>
-      </div>
-    </main>
+      {phase.name !== "kept" && (
+        <button className="btn btn-primary" onClick={() => setPhase({ name: "intro" })}>
+          Noch einmal
+        </button>
+      )}
+    </Sheet>
   );
 }

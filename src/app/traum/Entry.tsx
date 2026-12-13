@@ -8,6 +8,7 @@ import { DeleteButton } from "@/components/DeleteButton";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { forget } from "@/lib/client/kept";
 import { isNightNote, isUnwritten, type Dream } from "@/lib/dream";
+import { Sheet } from "@/components/Sheet";
 
 type State = { name: "loading" | "missing" | "failed" } | { name: "ready"; dream: Dream };
 
@@ -55,13 +56,7 @@ export function Entry() {
   const note = dream ? isNightNote(dream) : false;
 
   return (
-    <main className="page">
-      <header className="row">
-        <a href="/traeume" className="btn btn-quiet" style={{ paddingLeft: 0 }}>
-          ‹ Übersicht
-        </a>
-      </header>
-
+    <Sheet parent="/traeume" parentName="Übersicht">
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "missing" && <p className="dim">Dieser Traum wurde nicht gefunden.</p>}
       {state.name === "failed" && <p className="error" role="alert">Der Traum konnte nicht geladen werden.</p>}
@@ -120,6 +115,6 @@ export function Entry() {
           />
         </>
       )}
-    </main>
+    </Sheet>
   );
 }

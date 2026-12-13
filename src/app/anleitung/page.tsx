@@ -1,6 +1,7 @@
 import { Sky } from "@/components/Sky";
 import { Address } from "./Address";
 import styles from "./Guide.module.css";
+import { Sheet } from "@/components/Sheet";
 
 export const metadata = { title: "Anleitung · Traumfänger" };
 
@@ -75,7 +76,7 @@ const MODES: Mode[] = [
       "Am Morgen zeigt der Morgenmodus die Notiz und fragt gezielt danach. Aus Notiz und Erzählung wird ein einziger Eintrag.",
       "Die App spricht hier nicht und gibt keinen Ton von sich.",
       "Schläfst du vor dem Tippen ein, endet die Aufnahme von selbst: nach einer halben Minute Stille, spätestens nach fünf Minuten.",
-      "Nach der Notiz nimmt ein Tipp auf den Bildschirm noch eine auf. Zur Startseite kommst du über „Zurück“ ganz unten.",
+      "Nach der Notiz nimmt ein Tipp auf den Bildschirm noch eine auf. Zur Startseite kommst du über „Schließen“ ganz unten.",
       "Ohne Verbindung bleibt die Aufnahme auf dem Handy und wird später gesichert.",
     ],
   },
@@ -140,13 +141,8 @@ export default function Page() {
   return (
     <>
       <Sky />
-      <main className="page">
-        <header className="row spread">
-          <h1>Anleitung</h1>
-          <a href="/" className="btn btn-quiet">
-            Schließen
-          </a>
-        </header>
+      <Sheet>
+        <h1>Anleitung</h1>
 
         <section className="glass card stack">
           <h2>Kurz gesagt</h2>
@@ -194,6 +190,10 @@ export default function Page() {
               "Im Flüstermodus und im Wochenrückblick tippst du weiterhin, wenn du fertig bist.",
               "Bleibt die Stimme einmal stumm, tippe einmal auf den Bildschirm. Das iPhone hält den Ton manchmal an, etwa nach einem Anruf, und ein Tipp weckt ihn wieder.",
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
+              "Übersicht, Anleitung, Einstellungen und die ersten Bildschirme der Modi liegen als Blatt über der Startseite. Zieh ein Blatt von ganz oben nach unten, und es schließt sich. Bist du weiter unten in einer Liste, blättert dasselbe Ziehen nur zurück nach oben.",
+              "Unten in der Mitte schwebt immer derselbe Knopf: „Schließen“ führt zur Startseite. Steht dort ein Name mit Pfeil, etwa „Übersicht“, führt er eine Ebene zurück.",
+              "Auch ein groß gezeigtes Traumbild schließt sich, wenn du es nach unten ziehst.",
+              "Bleibt die App lange im Hintergrund, etwa über Nacht, öffnet sie sich wieder mit der Startseite, passend zur Uhrzeit.",
               "Oben rechts steht in jedem laufenden Modus „Beenden“. Damit hörst du mittendrin auf. Was du bis dahin erzählt hast, geht nicht verloren: Es wird beim nächsten Öffnen der Startseite zum Eintrag.",
               "Leuchtet der Traumfänger im Takt deiner Stimme, hört die App zu.",
               "Der Bildschirm bleibt an, solange ein Modus läuft. Die Lautstärke stellst du am Gerät ein; abends und nachts spricht die App von sich aus leiser.",
@@ -322,11 +322,7 @@ export default function Page() {
             ]}
           />
         </section>
-
-        <a href="/" className="btn btn-quiet btn-wide">
-          Zur Startseite
-        </a>
-      </main>
+      </Sheet>
     </>
   );
 }

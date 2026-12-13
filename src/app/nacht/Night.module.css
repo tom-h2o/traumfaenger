@@ -26,8 +26,14 @@
   }
 }
 
+/* The way out fades with them. */
+.fadeOut {
+  animation: fade-away 30s ease-in 4s forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fade {
+  .fade,
+  .fadeOut {
     opacity: 0.4;
   }
 }
@@ -66,11 +72,19 @@
   opacity: calc(0.35 + var(--level) * 0.5);
 }
 
+/* The way out, in the same place as everywhere else. Large enough to hit
+   without looking: everything around it records. */
 .blackLink {
   position: fixed;
   z-index: 2;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom) + 1.5rem);
+  bottom: calc(env(safe-area-inset-bottom) + 0.9rem);
   transform: translateX(-50%);
-  color: rgba(230, 223, 208, 0.28);
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0 1.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(230, 223, 208, 0.09);
+  color: rgba(230, 223, 208, 0.34);
 }

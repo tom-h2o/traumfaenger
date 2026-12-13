@@ -6,6 +6,7 @@ import { cameFrom, keep, kept } from "@/lib/client/kept";
 import { imagePath, isNightNote, localDate, shiftDate, type Dream, type Night } from "@/lib/dream";
 import { dreamsPerWeek, tagsOf, topSigns } from "@/lib/stats";
 import styles from "./Overview.module.css";
+import { Sheet } from "@/components/Sheet";
 
 const WEEKS = 6;
 const DAYS = 30;
@@ -162,13 +163,8 @@ export function Overview() {
   const filtered = Boolean(tag || wanted);
 
   return (
-    <main className="page">
-      <header className="row spread">
-        <h1>Übersicht</h1>
-        <a href="/" className="btn btn-quiet">
-          Schließen
-        </a>
-      </header>
+    <Sheet>
+      <h1>Übersicht</h1>
       <nav className={styles.more} aria-label="Mehr">
         <a href="/bilder" className={styles.door}>
           Traumbilder
@@ -297,6 +293,6 @@ export function Overview() {
           </section>
         </>
       )}
-    </main>
+    </Sheet>
   );
 }

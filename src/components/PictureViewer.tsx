@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePullDown } from "@/lib/client/pull";
 import { formatDate } from "@/lib/dream";
 import styles from "./PictureViewer.module.css";
 
@@ -13,10 +14,12 @@ export type Picture = {
 };
 
 const SWIPE_PX = 48;
+const always = () => true;
 
 /**
  * One picture as large as the screen allows. With several pictures it can be
  * leafed through: by swiping, with the arrows on screen or on the keyboard.
+ * Pulling it down closes it.
  */
 export function PictureViewer({
   pictures,
@@ -43,6 +46,9 @@ export function PictureViewer({
     if (element && !element.open) element.showModal();
     return () => element?.close();
   }, []);
+
+  // Pulled down, the picture goes away, like every other view.
+  usePullDown(dialog, onClose, { atTop: always, within: dialog });
 
   if (!picture) return null;
   return (

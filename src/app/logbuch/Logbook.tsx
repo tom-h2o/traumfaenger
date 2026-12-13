@@ -6,6 +6,7 @@ import { ApiError, deleteJson, getJson, goToSignIn } from "@/lib/client/api";
 import { forget } from "@/lib/client/kept";
 import { formatDate, isNightNote, localDate, shiftDate, type Dream, type Night, type Week } from "@/lib/dream";
 import styles from "./Logbook.module.css";
+import { Sheet } from "@/components/Sheet";
 
 type Data = { dreams: Dream[]; nights: Night[]; weeks: Week[] };
 type State = { name: "loading" } | { name: "failed"; message: string } | { name: "ready"; data: Data };
@@ -217,13 +218,8 @@ export function Logbook() {
   }
 
   return (
-    <main className="page">
-      <header className="row spread">
-        <h1>Logbuch</h1>
-        <a href="/traeume" className="btn btn-quiet">
-          Schließen
-        </a>
-      </header>
+    <Sheet parent="/traeume" parentName="Übersicht">
+      <h1>Logbuch</h1>
       <p className="dim">
         Alles, was die App von dir festgehalten hat, Nacht für Nacht. Jeden Punkt kannst du einzeln
         löschen; das lässt sich nicht rückgängig machen.
@@ -277,6 +273,6 @@ export function Logbook() {
           </div>
         </section>
       ))}
-    </main>
+    </Sheet>
   );
 }

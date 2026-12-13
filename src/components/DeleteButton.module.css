@@ -5,8 +5,9 @@
   flex-direction: column;
   align-items: flex-end;
   gap: 0.25rem;
-  padding: 0.25rem 1rem 0;
-  scroll-margin-bottom: 1.25rem;
+  padding-top: 0.25rem;
+  /* Clear of the way out, which floats above the lower edge. */
+  scroll-margin-bottom: 5rem;
 }
 
 .choice {

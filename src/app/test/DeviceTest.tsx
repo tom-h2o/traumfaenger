@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { chime, unlockAudio } from "@/lib/client/audio";
 import { fetchAuthStatus } from "@/lib/client/auth";
 import { keepAwake, Recorder, recordingSupported } from "@/lib/client/recorder";
+import { Sheet } from "@/components/Sheet";
 
 /**
  * Checks on the real iPhone what cannot be checked anywhere else: whether a
@@ -103,13 +104,8 @@ export function DeviceTest() {
   const origin = facts?.origin ?? "";
 
   return (
-    <main className="page">
-      <header className="row spread">
-        <h1>Gerätetest</h1>
-        <a href="/" className="btn btn-quiet">
-          Schließen
-        </a>
-      </header>
+    <Sheet parent="/einstellungen" parentName="Einstellungen">
+      <h1>Gerätetest</h1>
 
       <section className="glass card stack">
         <h2>Wo läuft diese Seite?</h2>
@@ -192,6 +188,6 @@ export function DeviceTest() {
         </button>
         {sound && <p className="small">{sound}</p>}
       </section>
-    </main>
+    </Sheet>
   );
 }

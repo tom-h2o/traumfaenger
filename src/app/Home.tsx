@@ -29,6 +29,11 @@ function byHour(hour: number): { hello: string; likely: Stop; theme?: string } {
   return { hello: "Guten Abend", likely: EVENING, theme: "abend" };
 }
 
+/** The day and the part of it that decides what the start screen shows. */
+function partOfDay(): string {
+  return `${localDate()} ${byHour(new Date().getHours()).hello}`;
+}
+
 type Waiting = { count: number; state: "idle" | "uploading" | "offline" };
 
 export function Home() {
@@ -38,6 +43,25 @@ export function Home() {
   const [noDream, setNoDream] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [askBackAsleep, setAskBackAsleep] = useState(false);
   const [weekOpen, setWeekOpen] = useState(false);
+  // Counts the times the page was looked at afresh: it may stay open from the evening to the morning.
+  const [visit, setVisit] = useState(0);
+
+  useEffect(() => {
+    let seen = partOfDay();
+    const look = () => {
+      if (document.visibilityState !== "visible" || partOfDay() === seen) return;
+      // Another day: yesterday's note about no dream does not count for it.
+      if (partOfDay().split(" ")[0] !== seen.split(" ")[0]) setNoDream("idle");
+      seen = partOfDay();
+      setVisit((count) => count + 1);
+    };
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("pageshow", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("pageshow", look);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +111,7 @@ export function Home() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [visit]);
 
   async function rememberNoDream() {
     setNoDream("saving");
@@ -150,7 +174,12 @@ export function Home() {
       <p className={`dim ${styles.hello}`}>{now ? plan.hello : " "}</p>
 
       {/* The clock is only known on the device, so the night is drawn after loading. */}
-      {now ? <Timeline stops={stops} start={NIGHT_STOPS.indexOf(plan.likely)} /> : <div className={styles.space} />}
+      {now ? (
+        // Drawn anew with every fresh look, so that the hour's stop is back in the middle.
+        <Timeline key={visit} stops={stops} start={NIGHT_STOPS.indexOf(plan.likely)} />
+      ) : (
+        <div className={styles.space} />
+      )}
 
       <div className={`stack ${styles.below}`}>
         {waiting.count > 0 && (
@@ -166,13 +195,13 @@ export function Home() {
         {now && morning && askBackAsleep && <BackAsleep date={localDate()} brief />}
 
         <div className="row">
-          <a href="/traeume" className="btn btn-quiet">
+          <a href="/traeume" className="btn btn-plain">
             Übersicht
           </a>
-          <a href="/anleitung" className="btn btn-quiet">
+          <a href="/anleitung" className="btn btn-plain">
             Anleitung
           </a>
-          <a href="/einstellungen" className="btn btn-quiet">
+          <a href="/einstellungen" className="btn btn-plain">
             Einstellungen
           </a>
         </div>

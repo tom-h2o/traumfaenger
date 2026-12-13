@@ -8,6 +8,7 @@ import type { Clip } from "@/lib/clips";
 import { formatDate } from "@/lib/dream";
 import { MODE_NAMES, MODES, VOLUME } from "@/lib/settings";
 import styles from "./Admin.module.css";
+import { Sheet } from "@/components/Sheet";
 
 type ClipStatus = "fehlt" | "erzeugt" | "veraltet";
 type ClipInfo = Clip & { status: ClipStatus; version: string | null };
@@ -419,17 +420,12 @@ function Export() {
 
 export function Admin() {
   return (
-    <main className="page">
-      <header className="row spread">
-        <h1>Admin-Bereich</h1>
-        <a href="/einstellungen" className="btn btn-quiet">
-          Schließen
-        </a>
-      </header>
+    <Sheet parent="/einstellungen" parentName="Einstellungen">
+      <h1>Admin-Bereich</h1>
       <Clips />
       <UsageCard />
       <Passkeys />
       <Export />
-    </main>
+    </Sheet>
   );
 }

@@ -16,6 +16,7 @@ import { whenQuiet } from "@/lib/client/quiet";
 import { openVoice, runExercise, wait, type Run, type Voice } from "@/lib/client/voice";
 import { clip, EXERCISES, readingSeconds } from "@/lib/clips";
 import { nightDate } from "@/lib/dream";
+import { Sheet } from "@/components/Sheet";
 
 /** The two things the evening asks about. */
 type Topic = "tag" | "wunsch";
@@ -273,7 +274,7 @@ export function Evening() {
 
   if (phase.name === "intro") {
     return (
-      <main className={`page center ${stage.screen}`} data-theme="abend">
+      <Sheet className={`center ${stage.screen}`} theme="abend">
         <div className={`stack fade-in ${stage.guide}`}>
           <h1>Guten Abend</h1>
           <p className="dim">
@@ -291,13 +292,10 @@ export function Evening() {
           )}
         </div>
         <button className={stage.ring} onClick={begin}>
-          <Logo size="min(50vw, 12rem)" />
+          <Logo size="min(50vw, 12rem, 22dvh)" />
           <span className={stage.ringLabel}>Beginnen</span>
         </button>
-        <a href="/" className="btn btn-quiet">
-          Zurück
-        </a>
-      </main>
+      </Sheet>
     );
   }
 
@@ -420,28 +418,22 @@ export function Evening() {
 
   if (phase.name === "end") {
     return (
-      <main className={`page center ${stage.screen}`} data-theme="nacht">
+      <Sheet className={`center ${stage.screen}`} theme="nacht">
         <div className={`stack fade-in ${stage.guide}`}>
           <h1>Gute Nacht</h1>
           {phase.plan.intention && <p className="dim">{phase.plan.intention}</p>}
           <p className="dim small">Leg das Handy weg. Der Bildschirm geht gleich von selbst aus.</p>
         </div>
-        <a href="/" className="btn btn-quiet">
-          Schließen
-        </a>
-      </main>
+      </Sheet>
     );
   }
 
   return (
-    <main className={`page center ${stage.screen}`} data-theme="abend">
+    <Sheet className={`center ${stage.screen}`} theme="abend">
       <div className={`stack fade-in ${stage.guide}`}>
         <h2>Aufnahme nicht möglich</h2>
         <p className="dim">{phase.message}</p>
       </div>
-      <a href="/" className="btn btn-primary">
-        Zur Startseite
-      </a>
-    </main>
+    </Sheet>
   );
 }

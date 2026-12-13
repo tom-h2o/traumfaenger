@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/Logo";
 import { unlockAudio } from "@/lib/client/audio";
+import { useHomeAfterAway } from "@/lib/client/away";
 import { useAwake } from "@/lib/client/awake";
 import { uploadOne } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
@@ -33,6 +34,8 @@ export function Whisper() {
   const note = useRef({ id: "", order: 0, stored: Promise.resolve() as Promise<unknown> });
   const dot = useRef<HTMLSpanElement>(null);
   const unwatch = useRef<(() => void) | null>(null);
+  // Left on "Notiert" over night, a tap in the morning would record again.
+  useHomeAfterAway(phase !== "recording");
 
   async function start(fromTap: boolean) {
     if (mic.current) return;
@@ -125,7 +128,7 @@ export function Whisper() {
         </button>
         {/* The way out, for whoever is awake anyway; everything else on the screen records again. */}
         <a href="/" className={styles.blackLink}>
-          Zurück
+          Schließen
         </a>
       </main>
     );
@@ -150,7 +153,7 @@ export function Whisper() {
         </span>
       </button>
       <a href="/" className={styles.blackLink}>
-        Zurück
+        Schließen
       </a>
     </main>
   );

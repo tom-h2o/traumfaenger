@@ -6,6 +6,7 @@ import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
 import { formatDate, type Dream } from "@/lib/dream";
 import { picturesOf } from "@/lib/pictures";
 import styles from "./Gallery.module.css";
+import { Sheet } from "@/components/Sheet";
 
 type State = { name: "loading" } | { name: "failed"; message: string } | { name: "ready"; dreams: Dream[] };
 
@@ -32,13 +33,8 @@ export function Gallery() {
   const pictures = useMemo(() => (state.name === "ready" ? picturesOf(state.dreams) : []), [state]);
 
   return (
-    <main className="page">
-      <header className="row spread">
-        <h1>Traumbilder</h1>
-        <a href="/traeume" className="btn btn-quiet">
-          Schließen
-        </a>
-      </header>
+    <Sheet parent="/traeume" parentName="Übersicht">
+      <h1>Traumbilder</h1>
 
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "failed" && <p className="error" role="alert">{state.message}</p>}
@@ -74,6 +70,6 @@ export function Gallery() {
       {open !== null && (
         <PictureViewer pictures={pictures} index={open} onIndex={setOpen} onClose={() => setOpen(null)} />
       )}
-    </main>
+    </Sheet>
   );
 }
