@@ -10,6 +10,11 @@ export type QuietOptions = {
   unheard: number;
   /** Seconds after which it ends in any case. */
   limit: number;
+  /**
+   * Seconds of speech that have to add up before silence means anything.
+   * Short by default: a cough is not an answer.
+   */
+  heard?: number;
 };
 
 const TICK_MS = 100;
@@ -17,8 +22,7 @@ const TICK_MS = 100;
 const LEAST = 0.12;
 /** How far above the room's own level speech must rise. */
 const ABOVE_ROOM = 0.1;
-/** Speech has to add up to this long before silence means anything: a cough is not an answer. */
-const HEARD_MS = 500;
+const HEARD_SECONDS = 0.5;
 
 /**
  * Calls `onDone` once the speaker has fallen silent. `heard` tells whether any
@@ -31,6 +35,7 @@ export function whenQuiet(
   options: QuietOptions,
   onDone: (heard: boolean) => void,
 ): () => void {
+  const needed = (options.heard ?? HEARD_SECONDS) * 1000;
   const started = Date.now();
   let room = 1;
   let spoken = 0;
@@ -46,7 +51,7 @@ export function whenQuiet(
       spoken += TICK_MS;
       lastSpoke = now;
     }
-    const heard = spoken >= HEARD_MS;
+    const heard = spoken >= needed;
     const elapsed = (now - started) / 1000;
     const finished = heard
       ? (now - lastSpoke) / 1000 >= options.quiet

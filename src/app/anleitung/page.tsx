@@ -28,8 +28,8 @@ const MODES: Mode[] = [
     steps: [
       "Tippe auf „Aufnahme starten“. Eine kurze Ansage erinnert dich, liegen zu bleiben. Ein Tipp überspringt sie.",
       "Nach dem Ton erzählst du, was dir einfällt, gern mit geschlossenen Augen. Der Traumfänger leuchtet im Takt deiner Stimme.",
-      "Tippe irgendwo auf den Bildschirm, wenn du alles gesagt hast.",
-      "Die App stellt ein bis drei Rückfragen und liest sie vor. Antworte und tippe wieder. „Fertig“ unten beendet das Gespräch sofort.",
+      "Wenn du alles gesagt hast, bleib einfach still: Nach etwa 15 Sekunden Stille geht es von selbst weiter. Ein Tipp irgendwo auf den Bildschirm geht sofort weiter.",
+      "Die App stellt ein bis drei Rückfragen und liest sie vor. Antworte; nach ein paar Sekunden Stille kommt die nächste. „Fertig“ unten beendet das Gespräch sofort.",
       "Danach erscheint der Eintrag: Titel, Zusammenfassung und Stichworte zu Personen, Orten, Gefühlen und Seltsamem. Kurz darauf kommt die Skizze dazu.",
     ],
     notes: [
@@ -187,7 +187,7 @@ export default function Page() {
           <List
             items={[
               "Tippen heißt „fertig“. Solange die App zuhört, kannst du irgendwo auf den Bildschirm tippen, auch mit geschlossenen Augen.",
-              "Abends und in der Nachtübung musst du nicht tippen: Die App merkt, wenn du nichts mehr sagst, und macht von selbst weiter.",
+              "Tippen musst du aber nicht: Die App merkt, wenn du nichts mehr sagst, und macht von selbst weiter. Beim Traumerzählen am Morgen wartet sie dafür am längsten.",
               "Bleibt die Stimme einmal stumm, tippe einmal auf den Bildschirm. Das iPhone hält den Ton manchmal an, etwa nach einem Anruf, und ein Tipp weckt ihn wieder.",
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
               "Leuchtet der Traumfänger im Takt deiner Stimme, hört die App zu.",

@@ -14,7 +14,7 @@ export const CLIPS: Clip[] = [
     mode: "morgen",
     group: "Morgenansage",
     title: "Morgenansage",
-    text: "Guten Morgen. Bleib liegen und lass die Augen zu. Geh den Traum von hinten nach vorn durch und achte darauf, wie er sich angefühlt hat. Auch Bruchstücke zählen. Gleich hörst du einen Ton, dann erzähl einfach los.",
+    text: "Guten Morgen. Bleib liegen und lass die Augen zu. Geh den Traum von hinten nach vorn durch und achte darauf, wie er sich angefühlt hat. Auch Bruchstücke zählen. Gleich hörst du einen Ton, dann erzähl einfach los. Wenn du fertig bist, bleib einfach still.",
   },
 
   {

@@ -12,6 +12,7 @@ import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { audioMode, chime, unlockAudio } from "@/lib/client/audio";
 import { saveDream, transcribeAll, type SavedDream } from "@/lib/client/dreams";
 import { enqueue, removeDream } from "@/lib/client/queue";
+import { whenQuiet } from "@/lib/client/quiet";
 import { keepAwake, Recorder, recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings, currentSettings } from "@/lib/client/settings";
 import { openVoice, type Voice } from "@/lib/client/voice";
@@ -34,6 +35,15 @@ type Phase =
   | { name: "silence" }
   | { name: "blocked"; message: string };
 
+/**
+ * When the telling counts as finished without a tap. Remembering a dream takes
+ * long pauses, so the silence has to last, and a rustle of the blanket must
+ * not pass for the beginning of the story.
+ */
+const TELLING = { quiet: 15, unheard: 180, limit: 3600, heard: 2 };
+/** An answer to a question is shorter, and so is the wait after it. */
+const ANSWERING = { quiet: 6, unheard: 30, limit: 600 };
+
 /** What the night left for the morning. */
 type Context = { nightNote: string; intention: string; askBackAsleep: boolean };
 const NO_CONTEXT: Context = { nightNote: "", intention: "", askBackAsleep: false };
@@ -54,6 +64,8 @@ type Session = {
   release: () => void;
   /** Cuts short what the app is saying, while it speaks. */
   hush: (() => void) | null;
+  /** Calls off the watch for silence, while the app listens. */
+  unwatch: (() => void) | null;
 };
 
 export function Morning() {
@@ -96,11 +108,21 @@ export function Morning() {
         }),
       );
     });
+    // Nobody has to open their eyes: once the telling is followed by silence, the
+    // morning goes on. What the watch did not hear is still listened to afterwards.
+    current.unwatch?.();
+    current.unwatch = whenQuiet(
+      () => current.recorder.level(),
+      question === null ? TELLING : ANSWERING,
+      () => void advance(false),
+    );
   }
 
   async function end(current: Session) {
     session.current = null;
     current.hush?.();
+    current.unwatch?.();
+    current.unwatch = null;
     await current.recorder.close();
     current.release();
     // With the microphone closed, iOS would mute the closing tone again.
@@ -171,6 +193,7 @@ export function Morning() {
       followUps: [],
       release: await keepAwake(),
       hush: null,
+      unwatch: null,
     };
     session.current = current;
     // The announcement must never delay the recording: if it is not there
@@ -188,6 +211,10 @@ export function Morning() {
     const current = session.current;
     const now = phaseRef.current;
     if (!current || now.name !== "listening") return;
+    // A tap and the silence may both end the telling; only the first counts.
+    if (!current.unwatch) return;
+    current.unwatch();
+    current.unwatch = null;
 
     setPhase({ name: "thinking" });
     try {
@@ -267,6 +294,8 @@ export function Morning() {
       // Whatever is being read is cut short; recording then waits in the paused state.
       current.hush?.();
       if (now.name !== "listening" || now.paused) return;
+      current.unwatch?.();
+      current.unwatch = null;
       void current.recorder.stop();
       setPhase({ ...now, paused: true });
     }
@@ -344,7 +373,9 @@ export function Morning() {
             ) : (
               <>
                 <span className={stage.live}>Ich höre zu</span>
-                Tippe, wenn du alles gesagt hast.
+                {phase.question
+                  ? "Wenn du nichts mehr sagst, geht es von selbst weiter."
+                  : "Lass dir Zeit. Wenn du eine Weile nichts mehr sagst, geht es von selbst weiter."}
               </>
             )}
           </p>
