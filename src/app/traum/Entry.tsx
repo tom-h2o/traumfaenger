@@ -6,6 +6,7 @@ import { DreamPicture } from "@/components/DreamPicture";
 import { Interpretation } from "@/components/Interpretation";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { goBackTo } from "@/lib/client/back";
 import { forget, keep } from "@/lib/client/kept";
 import { isNightNote, isUnwritten, type Dream } from "@/lib/dream";
 import { Sheet } from "@/components/Sheet";
@@ -48,10 +49,8 @@ export function Entry() {
       if (!(error instanceof ApiError && error.status === 404)) throw error;
     });
     forget("traeume");
-    keep("geloescht", what);
-    // A full page load on purpose: pages are opened from the offline cache.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/traeume");
+    keep("geloescht", { id, what });
+    goBackTo("/traeume");
   }
 
   const dream = state.name === "ready" ? state.dream : null;

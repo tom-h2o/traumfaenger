@@ -1,4 +1,4 @@
-import { Sky } from "@/components/Sky";
+import { MorningSky } from "@/components/TimedSky";
 import { Morning } from "./Morning";
 
 export const metadata = { title: "Morgen · Traumfänger" };
@@ -6,7 +6,7 @@ export const metadata = { title: "Morgen · Traumfänger" };
 export default function Page() {
   return (
     <>
-      <Sky mode="morgen" />
+      <MorningSky />
       <Morning />
     </>
   );

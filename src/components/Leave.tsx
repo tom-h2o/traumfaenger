@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { goBackTo } from "@/lib/client/back";
 import stage from "./Stage.module.css";
 
 /** How long tidying up may hold back the way out, in milliseconds. */
@@ -24,9 +25,7 @@ export function Leave({ before, to }: { before?: () => unknown; to?: () => void 
     } catch {
       // Leaving must work even when tidying up does not.
     }
-    // A full page load on purpose: pages are opened from the offline cache.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/");
+    goBackTo("/");
   }
 
   return (

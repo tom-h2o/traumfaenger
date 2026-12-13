@@ -17,6 +17,7 @@ import { openVoice, runExercise, wait, type Run, type Voice } from "@/lib/client
 import { clip, EXERCISES, readingSeconds } from "@/lib/clips";
 import { nightDate } from "@/lib/dream";
 import { Sheet } from "@/components/Sheet";
+import { BackLink } from "@/components/BackLink";
 
 /** The two things the evening asks about. */
 type Topic = "tag" | "wunsch";
@@ -388,9 +389,7 @@ export function Evening() {
           <button className="btn btn-primary" onClick={() => exercise(plan)}>
             Gleich zur Übung
           </button>
-          <a href="/" className="btn btn-quiet">
-            Ohne Übung schließen
-          </a>
+          <BackLink className="btn btn-quiet">Ohne Übung schließen</BackLink>
         </div>
       </main>
     );

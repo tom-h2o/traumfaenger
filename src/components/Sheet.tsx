@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useHomeAfterAway } from "@/lib/client/away";
+import { goBackTo } from "@/lib/client/back";
 import { usePullDown } from "@/lib/client/pull";
 
 /** How long the surface takes to slide away before the next page opens, in milliseconds. */
@@ -11,7 +12,8 @@ const SLIDE_MS = 240;
  * A view that lies on top of the start screen: it rises from the bottom, has
  * a grabber, and closes by being pulled down from the top or with the one
  * button pinned at the bottom. Closing leads one level up: to the start
- * screen, or to `parent` when the view was opened from another view.
+ * screen, or to `parent` when the view was opened from another view. It goes
+ * back there, so that the closed view is not a step in the history.
  */
 export function Sheet({
   parent = "/",
@@ -42,8 +44,7 @@ export function Sheet({
       node.style.transform = "translateY(100dvh)";
       if (exit.current) exit.current.style.opacity = "0";
     }
-    // A full page load on purpose: pages are opened from the offline cache.
-    window.setTimeout(() => window.location.assign(parent), calm ? 0 : SLIDE_MS - 30);
+    window.setTimeout(() => goBackTo(parent), calm ? 0 : SLIDE_MS - 30);
   }, [parent]);
 
   usePullDown(surface, close);
@@ -65,11 +66,24 @@ export function Sheet({
       if (target?.closest("input, textarea, select")) return;
       close();
     };
+    // Jumping within the view is not a step in the history either.
+    const onJump = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
+      const id = link?.getAttribute("href")?.slice(1);
+      const goal = id ? document.getElementById(id) : null;
+      if (!goal || event.defaultPrevented) return;
+      event.preventDefault();
+      goal.scrollIntoView();
+      window.history.replaceState(window.history.state, "", `#${id}`);
+    };
+    const node = surface.current;
     window.addEventListener("pageshow", restore);
     window.addEventListener("keydown", onKey);
+    node?.addEventListener("click", onJump);
     return () => {
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("keydown", onKey);
+      node?.removeEventListener("click", onJump);
     };
   }, [close]);
 

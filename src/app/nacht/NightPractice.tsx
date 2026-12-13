@@ -20,6 +20,7 @@ import { nightDate } from "@/lib/dream";
 import type { Exercise } from "@/lib/settings";
 import styles from "./Night.module.css";
 import { Sheet } from "@/components/Sheet";
+import { BackLink } from "@/components/BackLink";
 
 type Phase =
   | { name: "intro" }
@@ -29,7 +30,6 @@ type Phase =
   | { name: "exercise"; kind: Exercise; index: number; silent: boolean }
   | { name: "end" };
 
-const other = (kind: Exercise): Exercise => (kind === "MILD" ? "SSILD" : "MILD");
 const QUESTION = "nacht-frage";
 /**
  * When the dream counts as told without a tap. Half asleep, people speak
@@ -43,7 +43,7 @@ const TELLING = { quiet: 8, unheard: 40, limit: 300 };
  */
 export function NightPractice() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
-  // The exercise from the settings; a tap switches to the other one.
+  // The exercise chosen in the settings: nothing is decided at night.
   const [kind, setKind] = useState<Exercise>("MILD");
   const awake = useAwake();
   const starting = useRef(false);
@@ -116,8 +116,7 @@ export function NightPractice() {
     const settings = cachedSettings();
     voice.current = openVoice("nacht", settings, [
       QUESTION,
-      ...EXERCISES.MILD.map((step) => step.clip),
-      ...EXERCISES.SSILD.map((step) => step.clip),
+      ...EXERCISES[kind].map((step) => step.clip),
     ]);
 
     mic.current = new Mic();
@@ -188,12 +187,6 @@ export function NightPractice() {
     await mic.current?.close();
   }
 
-  function switchExercise() {
-    const next = other(phase.name === "exercise" ? phase.kind : kind);
-    setKind(next);
-    if (phase.name === "exercise") startExercise(next);
-  }
-
   if (phase.name === "intro") {
     return (
       <main className={`page center ${stage.screen}`} data-theme="nacht">
@@ -205,12 +198,7 @@ export function NightPractice() {
           </p>
         </button>
         <div className={stage.bar}>
-          <button className="btn glass" onClick={switchExercise}>
-            Lieber {other(kind)}
-          </button>
-          <a href="/" className="btn btn-quiet">
-            Schließen
-          </a>
+          <BackLink className="btn btn-quiet">Schließen</BackLink>
         </div>
       </main>
     );
@@ -259,11 +247,6 @@ export function NightPractice() {
           {phase.silent && (
             <p className="dim small">Der Ton ist gerade nicht zu hören. Tippe einmal auf den Bildschirm.</p>
           )}
-        </div>
-        <div className={stage.bar}>
-          <button className="btn glass" onClick={switchExercise}>
-            Zu {other(phase.kind)} wechseln
-          </button>
         </div>
         <Leave to={finish} />
       </main>

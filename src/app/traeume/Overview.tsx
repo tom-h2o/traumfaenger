@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
+import { cameBack, onShownAgain } from "@/lib/client/back";
 import { cameFrom, forget, keep, kept } from "@/lib/client/kept";
 import { imagePath, isNightNote, localDate, shiftDate, type Dream, type Night } from "@/lib/dream";
 import { dreamsPerWeek, tagsOf, topSigns } from "@/lib/stats";
@@ -76,6 +77,8 @@ export function Overview() {
   const [stale, setStale] = useState(false);
   /** What was deleted on the page before this one. */
   const [gone, setGone] = useState("");
+  /** Counts the times the page was looked at afresh. */
+  const [visit, setVisit] = useState(0);
   /** Where to scroll once the list is drawn: only on the way back from an entry. */
   const scrollTo = useRef<number | null>(null);
   const place = useRef({ query, tag });
@@ -86,17 +89,21 @@ export function Overview() {
   useEffect(() => {
     // What was shown last time is there at once; the fresh list follows.
     const before = kept<Kept>("traeume");
-    const back = cameFrom("/traum") ? kept<Place>("traeume-ort") : null;
+    const back = cameFrom("/traum") || (visit === 0 && cameBack()) ? kept<Place>("traeume-ort") : null;
     /* The device's memory is only known after loading: the page shell holds no dreams. */
     /* eslint-disable react-hooks/set-state-in-effect */
     if (before) {
       setState({ name: "ready", dreams: before.dreams });
       setNights(before.nights);
     }
-    const deleted = kept<string>("geloescht");
+    const deleted = kept<{ id: string; what: string }>("geloescht");
     if (deleted) {
       forget("geloescht");
-      setGone(deleted);
+      setGone(deleted.what);
+      // The page may still show the list as it was left: the deleted dream goes from it at once.
+      setState((now) =>
+        now.name === "ready" ? { ...now, dreams: now.dreams.filter((dream) => dream.id !== deleted.id) } : now,
+      );
     }
     if (back) {
       setQuery(back.query);
@@ -131,7 +138,10 @@ export function Overview() {
     const remember = () => keep("traeume-ort", { ...place.current, scroll: window.scrollY } satisfies Place);
     window.addEventListener("pagehide", remember);
     return () => window.removeEventListener("pagehide", remember);
-  }, []);
+  }, [visit]);
+
+  // Shown as it was left, after an entry or the logbook was closed: the list loads afresh.
+  useEffect(() => onShownAgain(() => setVisit((count) => count + 1)), []);
 
   const dreams = state.name === "ready" ? state.dreams : null;
   useEffect(() => {
@@ -183,7 +193,7 @@ export function Overview() {
       </nav>
 
       {gone && (
-        <p className="toast" data-leaves="" role="status">
+        <p key={`${gone} ${visit}`} className="toast" data-leaves="" role="status">
           Gelöscht: {gone}
         </p>
       )}

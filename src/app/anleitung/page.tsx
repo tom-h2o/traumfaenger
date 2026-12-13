@@ -96,7 +96,7 @@ const MODES: Mode[] = [
     notes: [
       "MILD: Du gehst den Traum noch einmal durch und nimmst dir vor, beim nächsten Mal zu merken, dass du träumst.",
       "SSILD: Du achtest reihum auf Sehen, Hören und Körpergefühl, ohne etwas zu erwarten.",
-      "Welche Übung zuerst kommt, legst du in den Einstellungen fest. Wechseln kannst du jederzeit mit dem Knopf unten.",
+      "Welche der beiden Übungen kommt, legst du einmal in den Einstellungen fest. Nachts gibt es dazu nichts zu entscheiden.",
       "Was du erzählt hast, wird im Hintergrund zu einem Eintrag. Am Morgen fragt die Startseite, ob du schnell wieder eingeschlafen bist.",
     ],
   },
@@ -192,6 +192,8 @@ export default function Page() {
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
               "Übersicht, Anleitung, Einstellungen und die ersten Bildschirme der Modi liegen als Blatt über der Startseite. Zieh ein Blatt von ganz oben nach unten, und es schließt sich. Bist du weiter unten in einer Liste, blättert dasselbe Ziehen nur zurück nach oben.",
               "Unten in der Mitte schwebt immer derselbe Knopf: „Schließen“ führt zur Startseite. Steht dort ein Name mit Pfeil, etwa „Übersicht“, führt er eine Ebene zurück.",
+              "Schließen heißt zurückgehen: Was du geschlossen hast, liegt nicht mehr hinter dir. Ein Wischen vom linken Bildschirmrand holt es also nicht wieder hervor.",
+              "Bis sechs Uhr früh bleibt die App so dunkel wie in der Nacht, auch wenn du dann schon deinen Traum erzählst.",
               "Auch ein groß gezeigtes Traumbild schließt sich, wenn du es nach unten ziehst.",
               "Bleibt die App lange im Hintergrund, etwa über Nacht, öffnet sie sich wieder mit der Startseite, passend zur Uhrzeit.",
               "Hast du etwas gespeichert oder gelöscht, steht das kurz in einer Zeile über dem Knopf unten und verschwindet von selbst.",

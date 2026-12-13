@@ -56,3 +56,14 @@
   font: inherit;
   cursor: pointer;
 }
+
+/* The links below the night: side by side on the narrowest phone as well. */
+.links {
+  gap: 0;
+  justify-content: center;
+  max-width: 100%;
+}
+
+.links a {
+  padding-inline: 0.7rem;
+}

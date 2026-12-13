@@ -5,6 +5,7 @@ import { BackAsleep } from "@/components/BackAsleep";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { keepClipsReady } from "@/lib/client/audio";
 import { fetchAuthStatus } from "@/lib/client/auth";
+import { darkAt } from "@/lib/client/clock";
 import { uploadWaiting } from "@/lib/client/dreams";
 import { waitingDreams } from "@/lib/client/queue";
 import { fetchSettings } from "@/lib/client/settings";
@@ -24,6 +25,8 @@ const NIGHT_STOPS = [EVENING, WHISPER, NIGHT, MORNING];
 /** What the clock suggests: the stop that fits the hour is in focus. */
 function byHour(hour: number): { hello: string; likely: Stop; theme?: string } {
   if (hour < 4) return { hello: "Gute Nacht", likely: WHISPER, theme: "nacht" };
+  // Early in the morning the dream is told, but the screen stays as dark as at night.
+  if (darkAt(hour)) return { hello: "Guten Morgen", likely: MORNING, theme: "nacht" };
   if (hour < 11) return { hello: "Guten Morgen", likely: MORNING };
   if (hour < 18) return { hello: "Guten Tag", likely: MORNING };
   return { hello: "Guten Abend", likely: EVENING, theme: "abend" };
@@ -31,7 +34,8 @@ function byHour(hour: number): { hello: string; likely: Stop; theme?: string } {
 
 /** The day and the part of it that decides what the start screen shows. */
 function partOfDay(): string {
-  return `${localDate()} ${byHour(new Date().getHours()).hello}`;
+  const plan = byHour(new Date().getHours());
+  return `${localDate()} ${plan.hello} ${plan.theme ?? ""}`;
 }
 
 type Waiting = { count: number; state: "idle" | "uploading" | "offline" };
@@ -48,8 +52,10 @@ export function Home() {
 
   useEffect(() => {
     let seen = partOfDay();
-    const look = () => {
-      if (document.visibilityState !== "visible" || partOfDay() === seen) return;
+    const look = (event: Event) => {
+      // Shown as it was left, after a mode was closed: what happened there is not on it yet.
+      const kept = "persisted" in event && event.persisted === true;
+      if (document.visibilityState !== "visible" || (partOfDay() === seen && !kept)) return;
       // Another day: yesterday's note about no dream does not count for it.
       if (partOfDay().split(" ")[0] !== seen.split(" ")[0]) setNoDream("idle");
       seen = partOfDay();
@@ -194,7 +200,7 @@ export function Home() {
         {/* Only in the morning: right after the practice nobody knows yet how falling asleep went. */}
         {now && morning && askBackAsleep && <BackAsleep date={localDate()} brief />}
 
-        <div className="row">
+        <div className={`row ${styles.links}`}>
           <a href="/traeume" className="btn btn-plain">
             Übersicht
           </a>

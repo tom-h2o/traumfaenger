@@ -12,6 +12,7 @@ import { whenQuiet } from "@/lib/client/quiet";
 import { recordingSupported } from "@/lib/client/recorder";
 import { nightDate } from "@/lib/dream";
 import styles from "../nacht/Night.module.css";
+import { BackLink } from "@/components/BackLink";
 
 type Phase = "ready" | "recording" | "saved" | "blocked";
 
@@ -127,9 +128,7 @@ export function Whisper() {
           <span className={`${styles.fade} ${styles.blackText}`}>Notiert. Schlaf weiter.</span>
         </button>
         {/* The way out, for whoever is awake anyway; everything else on the screen records again. */}
-        <a href="/" className={styles.blackLink}>
-          Schließen
-        </a>
+        <BackLink className={styles.blackLink}>Schließen</BackLink>
       </main>
     );
   }
@@ -152,9 +151,7 @@ export function Whisper() {
             : "Ein paar Stichworte genügen. Am Morgen fragt die App danach."}
         </span>
       </button>
-      <a href="/" className={styles.blackLink}>
-        Schließen
-      </a>
+      <BackLink className={styles.blackLink}>Schließen</BackLink>
     </main>
   );
 }

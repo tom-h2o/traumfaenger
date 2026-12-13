@@ -21,6 +21,7 @@ import { openVoice, type Voice } from "@/lib/client/voice";
 import { clip } from "@/lib/clips";
 import { localDate, type FollowUp } from "@/lib/dream";
 import { Sheet } from "@/components/Sheet";
+import { useDarkHours } from "@/lib/client/clock";
 
 type Phase =
   | { name: "intro" }
@@ -110,6 +111,8 @@ async function textOf(current: Session, pieces: Blob[]): Promise<string> {
 
 export function Morning() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
+  // Before it gets light, the dream is told on the night's dark screen.
+  const theme = useDarkHours() ? "nacht" : undefined;
   const [context, setContext] = useState<Context>(NO_CONTEXT);
   const session = useRef<Session | null>(null);
   const phaseRef = useRef(phase);
@@ -469,7 +472,7 @@ export function Morning() {
 
   if (phase.name === "intro") {
     return (
-      <Sheet className={`center ${stage.screen}`}>
+      <Sheet className={`center ${stage.screen}`} theme={theme}>
         <div className={`stack fade-in ${stage.guide}`}>
           <h1>Guten Morgen</h1>
           <p className="dim">
@@ -501,7 +504,7 @@ export function Morning() {
 
   if (phase.name === "listening") {
     return (
-      <main className={`page center ${stage.screen}`}>
+      <main className={`page center ${stage.screen}`} data-theme={theme}>
         <button
           className={stage.stage}
           onClick={() => (phase.paused ? resume() : advance(false))}
@@ -543,7 +546,7 @@ export function Morning() {
   if (phase.name === "briefing" || phase.name === "asking") {
     const briefing = phase.name === "briefing";
     return (
-      <main className={`page center ${stage.screen}`}>
+      <main className={`page center ${stage.screen}`} data-theme={theme}>
         <button
           className={stage.stage}
           onClick={() => session.current?.hush?.()}
@@ -566,7 +569,7 @@ export function Morning() {
 
   if (phase.name === "thinking" || phase.name === "writing") {
     return (
-      <main className={`page center ${stage.screen}`} aria-busy="true">
+      <main className={`page center ${stage.screen}`} data-theme={theme} aria-busy="true">
         <div className={stage.waiting}>
           <Logo size="min(44vw, 11rem)" weave="loop" />
           <p className="dim" role="status">
@@ -588,7 +591,7 @@ export function Morning() {
     const { saved } = phase;
     const update = (dream: SavedDream["dream"]) => setPhase({ name: "done", saved: { ...saved, dream } });
     return (
-      <Sheet>
+      <Sheet theme={theme}>
         <div className="stack fade-in">
           <h1 className={stage.saved}>Dein Traum ist gespeichert</h1>
           <DreamCard
@@ -624,7 +627,7 @@ export function Morning() {
         : { title: "Aufnahme nicht möglich", text: phase.message };
 
   return (
-    <Sheet className={`center ${stage.screen}`}>
+    <Sheet className={`center ${stage.screen}`} theme={theme}>
       <div className={`stack fade-in ${stage.guide}`}>
         <h2>{message.title}</h2>
         <p className="dim">{message.text}</p>

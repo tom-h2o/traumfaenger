@@ -270,7 +270,7 @@ export function SettingsPage() {
 
       <section className="glass card stack">
         <h2>Nachtübung</h2>
-        <p className="dim small">Womit die Nachtübung beginnt. Wechseln kannst du jederzeit.</p>
+        <p className="dim small">Welche Übung die Nachtübung mit dir macht. Nachts musst du dann nichts entscheiden.</p>
         <div className="segments" role="group" aria-label="Standardübung">
           {EXERCISES.map(({ id }) => (
             <button
