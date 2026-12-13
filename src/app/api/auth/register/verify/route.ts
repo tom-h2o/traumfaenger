@@ -10,12 +10,14 @@ export const POST = api(
     if (!pending || pending.grant === "login") {
       throw new HttpError(400, "Die Registrierung ist abgelaufen. Bitte erneut starten.");
     }
-    const { recoveryCode } = await finishRegistration(origin, {
+    const { recoveryCode, passkeyId } = await finishRegistration(origin, {
       response,
       challenge: pending.challenge,
       grant: pending.grant,
     });
-    await startSession();
+    // A passkey added from the admin area is for another device: this one stays
+    // signed in with its own.
+    if (pending.grant !== "session") await startSession(passkeyId);
     return json({ recoveryCode });
   },
   { auth: false },

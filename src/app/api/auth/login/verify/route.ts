@@ -10,8 +10,7 @@ export const POST = api(
     if (!pending || pending.grant !== "login") {
       throw new HttpError(400, "Die Anmeldung ist abgelaufen. Bitte erneut starten.");
     }
-    await finishLogin(origin, { response, challenge: pending.challenge });
-    await startSession();
+    await startSession(await finishLogin(origin, { response, challenge: pending.challenge }));
     return json({ ok: true });
   },
   { auth: false },

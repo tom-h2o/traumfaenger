@@ -18,7 +18,7 @@ type Usage = {
   lines: UsageLine[];
   quota: { used: number; limit: number; resetsAt: string | null } | null;
 };
-type Passkey = { id: string; createdAt: string };
+type Passkey = { id: string; createdAt: string; current: boolean };
 
 /** What one character costs with the fast speech model; the larger models cost twice as much. */
 const CREDITS_PER_CHARACTER = 0.5;
@@ -319,10 +319,14 @@ function Passkeys() {
       await load();
     }, "Der Passkey konnte nicht angelegt werden.");
 
-  const remove = (id: string) =>
+  const remove = (passkey: Passkey) =>
     run(async () => {
-      if (!window.confirm("Diesen Passkey entfernen? Das Gerät kann sich dann nicht mehr anmelden.")) return;
-      const result = await postJson<{ passkeys: Passkey[] }>("/api/auth/passkeys", { remove: id });
+      const question = passkey.current
+        ? "Mit diesem Passkey bist du hier angemeldet. Entfernst du ihn, wirst du auf diesem Gerät abgemeldet. Trotzdem entfernen?"
+        : "Diesen Passkey entfernen? Geräte, die damit angemeldet sind, werden abgemeldet und können sich nicht mehr anmelden.";
+      if (!window.confirm(question)) return;
+      const result = await postJson<{ passkeys: Passkey[] }>("/api/auth/passkeys", { remove: passkey.id });
+      if (passkey.current) return goToSignIn();
       setPasskeys(result.passkeys);
     }, "Der Passkey konnte nicht entfernt werden.");
 
@@ -342,10 +346,13 @@ function Passkeys() {
           <span>
             Passkey {index + 1}
             <br />
-            <span className="dim small">angelegt am {formatDate(passkey.createdAt.slice(0, 10))}</span>
+            <span className="dim small">
+              angelegt am {formatDate(passkey.createdAt.slice(0, 10))}
+              {passkey.current && ", damit bist du hier angemeldet"}
+            </span>
           </span>
           {passkeys.length > 1 && (
-            <button className="btn btn-quiet" disabled={busy} onClick={() => remove(passkey.id)}>
+            <button className="btn btn-quiet" disabled={busy} onClick={() => remove(passkey)}>
               Entfernen
             </button>
           )}

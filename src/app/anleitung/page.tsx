@@ -313,6 +313,7 @@ export default function Page() {
           <List
             items={[
               "Die App ist nur für dich. Angemeldet wirst du mit deinem Passkey, also mit Face ID.",
+              "Geht ein Gerät verloren, entferne seinen Passkey im Admin-Bereich: Es wird damit abgemeldet, spätestens nach einer halben Minute.",
               "Einträge, Nächte, Wochenrückblicke und Einstellungen stehen in deinem Google Sheet. Du kannst dort jederzeit lesen und ändern.",
               "Traumbilder und erzeugte Audiotexte liegen in einem privaten Speicher der App und sind nur angemeldet abrufbar.",
               "Zum Verarbeiten gehen die Aufnahmen an die Spracherkennung von Google, der erzählte Text an Claude und die Sätze, die vorgelesen werden, an ElevenLabs. Für das Bild erhält Google nur eine kurze Beschreibung der Szene ohne Namen.",

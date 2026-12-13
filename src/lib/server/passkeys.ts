@@ -7,37 +7,15 @@ import {
   verifyRegistrationResponse,
   type AuthenticationResponseJSON,
   type RegistrationResponseJSON,
-  type WebAuthnCredential,
 } from "@simplewebauthn/server";
 import { isoBase64URL } from "@simplewebauthn/server/helpers";
 import { HttpError } from "./api";
-import { readJson, writeJson } from "./store";
+import { loadState, saveState, type AuthState } from "./auth-state";
 
-const STATE_FILE = "auth/state.json";
 const MAX_FAILURES = 5;
 const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 const RP_NAME = "Traumfänger";
 const USER_NAME = "Traumfänger";
-
-type StoredPasskey = {
-  id: string;
-  publicKey: string;
-  counter: number;
-  transports?: WebAuthnCredential["transports"];
-  createdAt: string;
-};
-
-type AuthState = {
-  passkeys: StoredPasskey[];
-  recoveryHash: string | null;
-  failures: number[];
-};
-
-async function loadState(): Promise<AuthState> {
-  return (await readJson<AuthState>(STATE_FILE)) ?? { passkeys: [], recoveryHash: null, failures: [] };
-}
-
-const saveState = (state: AuthState) => writeJson(STATE_FILE, state);
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest();
 
@@ -78,13 +56,22 @@ export async function authStatus(): Promise<{ registered: boolean }> {
 
 // --- Management (signed in only) ---------------------------------------------
 
-export type PasskeyInfo = { id: string; createdAt: string };
+export type PasskeyInfo = {
+  id: string;
+  createdAt: string;
+  /** The one the asking device is signed in with. */
+  current: boolean;
+};
 
-export async function listPasskeys(): Promise<PasskeyInfo[]> {
-  return (await loadState()).passkeys.map(({ id, createdAt }) => ({ id, createdAt }));
+export async function listPasskeys(current: string | null): Promise<PasskeyInfo[]> {
+  return (await loadState()).passkeys.map(({ id, createdAt }) => ({ id, createdAt, current: id === current }));
 }
 
-/** Removes a passkey. The last one stays: without any, nobody could sign in. */
+/**
+ * Removes a passkey. Whoever is signed in with it is signed out as well: a
+ * session lives only as long as its passkey. The last one stays, because
+ * without any nobody could sign in.
+ */
 export async function removePasskey(id: string): Promise<void> {
   const state = await loadState();
   if (!state.passkeys.some((passkey) => passkey.id === id)) {
@@ -157,12 +144,13 @@ export async function registrationOptions(
 
 /**
  * Finishes registration. A new recovery code is issued when the first passkey
- * is created and whenever the old code was just used up.
+ * is created and whenever the old code was just used up. Returns the new
+ * passkey's id as well, for the session.
  */
 export async function finishRegistration(
   origin: string,
   input: { response: RegistrationResponseJSON; challenge: string; grant: "setup" | "recovery" | "session" },
-): Promise<{ recoveryCode: string | null }> {
+): Promise<{ recoveryCode: string | null; passkeyId: string }> {
   const state = await loadState();
   if (input.grant === "setup" && state.passkeys.length > 0) {
     throw new HttpError(403, "Die Einrichtung ist bereits abgeschlossen.");
@@ -194,7 +182,7 @@ export async function finishRegistration(
   }
   state.failures = [];
   await saveState(state);
-  return { recoveryCode };
+  return { recoveryCode, passkeyId: credential.id };
 }
 
 // Signing in with a passkey is not rate limited: a signature cannot be guessed,
@@ -213,7 +201,7 @@ export async function loginOptions(origin: string) {
 export async function finishLogin(
   origin: string,
   input: { response: AuthenticationResponseJSON; challenge: string },
-): Promise<void> {
+): Promise<string> {
   const state = await loadState();
   const passkey = state.passkeys.find((p) => p.id === input.response.id);
 
@@ -243,4 +231,5 @@ export async function finishLogin(
     passkey.counter = newCounter;
     await saveState(state);
   }
+  return passkey.id;
 }

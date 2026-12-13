@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { passkeyKnown } from "./auth-state";
 import { ConfigError, isProduction } from "./env";
 
 const SESSION_COOKIE = "tf_session";
@@ -53,12 +54,14 @@ const cookieBase = {
   path: "/",
 };
 
-type SessionPayload = { iat: number; exp: number };
+/** `pid` is the passkey the device signed in with. Older sessions carry none. */
+type SessionPayload = { iat: number; exp: number; pid?: string };
 
-export async function startSession(): Promise<void> {
+/** Signs the device in, for as long as the passkey it used exists. */
+export async function startSession(passkeyId: string): Promise<void> {
   const iat = nowSeconds();
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, sign("session", { iat, exp: iat + SESSION_SECONDS }), {
+  jar.set(SESSION_COOKIE, sign("session", { iat, exp: iat + SESSION_SECONDS, pid: passkeyId }), {
     ...cookieBase,
     maxAge: SESSION_SECONDS,
   });
@@ -69,16 +72,25 @@ export async function endSession(): Promise<void> {
 }
 
 /**
+ * The passkey of the session this request carries, or null without a valid
+ * one. A session ends with its passkey: removing a passkey in the admin area
+ * signs out every device that signed in with it. A session from before it was
+ * tied to a passkey names none and is not valid any more.
+ */
+export async function sessionPasskey(options: { refresh?: boolean } = {}): Promise<string | null> {
+  const jar = await cookies();
+  const payload = verify<SessionPayload>("session", jar.get(SESSION_COOKIE)?.value);
+  if (!payload?.pid || !(await passkeyKnown(payload.pid))) return null;
+  if (options.refresh && nowSeconds() - payload.iat > REFRESH_AFTER_SECONDS) await startSession(payload.pid);
+  return payload.pid;
+}
+
+/**
  * True when the request carries a valid session. With `refresh`, a session
  * older than a day is reissued, so regular use never runs into the 90 days.
  */
-export async function hasSession(options: { refresh?: boolean } = {}): Promise<boolean> {
-  const jar = await cookies();
-  const payload = verify<SessionPayload>("session", jar.get(SESSION_COOKIE)?.value);
-  if (!payload) return false;
-  if (options.refresh && nowSeconds() - payload.iat > REFRESH_AFTER_SECONDS) await startSession();
-  return true;
-}
+export const hasSession = async (options: { refresh?: boolean } = {}): Promise<boolean> =>
+  (await sessionPasskey(options)) !== null;
 
 export type ChallengeGrant = "login" | "setup" | "recovery" | "session";
 type ChallengePayload = { challenge: string; grant: ChallengeGrant; exp: number };
