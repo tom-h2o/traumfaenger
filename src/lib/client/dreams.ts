@@ -56,7 +56,7 @@ function groupByDream(recordings: QueuedRecording[]): QueuedRecording[][] {
 
 const NOTE_LENGTH = 2000;
 
-/** Turns the waiting recordings of one dream or night note into its entry. */
+/** Turns the waiting recordings of one dream, night note or evening into its entry. */
 async function upload(group: QueuedRecording[]): Promise<boolean> {
   const { dreamId, date } = group[0];
   const source: RecordingSource = group[0].source ?? "morgen";
@@ -67,6 +67,17 @@ async function upload(group: QueuedRecording[]): Promise<boolean> {
     if (text) await saveNightNote({ id: dreamId, date, text: text.slice(0, NOTE_LENGTH) });
     else await removeDream(dreamId);
     return Boolean(text);
+  }
+
+  if (source === "abend") {
+    // An evening whose answers did not reach the server: day note and wish are stored for its night.
+    const said = (topic: string) =>
+      transcribeAll(group.filter((recording) => recording.question === topic).map((recording) => recording.audio), "satz");
+    const dayNote = (await said("tag")).slice(0, NOTE_LENGTH);
+    const wish = (await said("wunsch")).slice(0, NOTE_LENGTH);
+    if (dayNote || wish) await postJson("/api/evening", { date, dayNote, wish }, { slow: true });
+    await removeDream(dreamId);
+    return Boolean(dayNote || wish);
   }
 
   const story = group.filter((recording) => !recording.question);

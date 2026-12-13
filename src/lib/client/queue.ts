@@ -6,9 +6,10 @@
 
 /**
  * What a recording is: a dream told in the morning, one told during the night
- * practice, or a few whispered words to pick up in the morning.
+ * practice, a few whispered words to pick up in the morning, or an answer of
+ * the evening.
  */
-export type RecordingSource = "morgen" | "nacht" | "fluestern";
+export type RecordingSource = "morgen" | "nacht" | "fluestern" | "abend";
 
 export type QueuedRecording = {
   id: string;
@@ -20,7 +21,7 @@ export type QueuedRecording = {
   date: string;
   /** Position within the dream's recordings. */
   order: number;
-  /** For an answer: the question it replies to. Empty for the dream itself. */
+  /** For an answer: the question it replies to. Empty for the dream itself. In the evening: "tag" or "wunsch". */
   question: string;
   audio: Blob;
   createdAt: number;
@@ -68,6 +69,22 @@ export async function queued(): Promise<QueuedRecording[]> {
 
 export async function removeDream(dreamId: string): Promise<void> {
   const mine = (await queued()).filter((recording) => recording.dreamId === dreamId);
+  const db = await open();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      for (const recording of mine) transaction.objectStore(STORE).delete(recording.id);
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Takes back the answer to one question: it was skipped on purpose. */
+export async function removeAnswer(dreamId: string, question: string): Promise<void> {
+  const mine = (await queued()).filter((recording) => recording.dreamId === dreamId && recording.question === question);
   const db = await open();
   try {
     await new Promise<void>((resolve, reject) => {

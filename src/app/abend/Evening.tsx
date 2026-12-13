@@ -10,6 +10,7 @@ import { audioMode, chime, unlockAudio } from "@/lib/client/audio";
 import { useAwake } from "@/lib/client/awake";
 import { transcribeAll } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
+import { enqueue, removeAnswer, removeDream } from "@/lib/client/queue";
 import { recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings } from "@/lib/client/settings";
 import { whenQuiet } from "@/lib/client/quiet";
@@ -83,6 +84,11 @@ export function Evening() {
   const moved = useRef(false);
   /** The question being answered, and what calls off the watch for silence. */
   const open = useRef<{ topic: Topic; unwatch: () => void } | null>(null);
+  /**
+   * Tonight's answers as they are kept on this device until the server has
+   * them: a dropped connection must not cost what was said.
+   */
+  const kept = useRef({ id: "", date: "", order: 0, stored: Promise.resolve() as Promise<unknown>, unheard: false });
   /** The time to set the alarm for a night practice; known only on the device. */
   const [alarm, setAlarm] = useState("");
   // The page shell holds no time of day, so it is worked out after loading.
@@ -121,7 +127,15 @@ export function Evening() {
     await say(question);
     if (gone.current) return;
     try {
-      await mic.current?.start();
+      const tonight = kept.current;
+      await mic.current?.start((audio) => {
+        // Every piece is on the device before anything is sent.
+        tonight.stored = tonight.stored
+          .then(() =>
+            enqueue({ dreamId: tonight.id, date: tonight.date, order: tonight.order++, question: topic, source: "abend", audio }),
+          )
+          .catch(() => undefined);
+      });
     } catch {
       // Without a microphone the evening goes on without this answer.
       return topic === "tag" ? ask("wunsch") : finish("");
@@ -164,6 +178,7 @@ export function Evening() {
       });
     }
     awake.on();
+    kept.current = { id: crypto.randomUUID(), date: nightDate(), order: 0, stored: Promise.resolve(), unheard: false };
     voice.current = openVoice("abend", cachedSettings(), [
       QUESTIONS.tag.clip,
       QUESTIONS.wunsch.clip,
@@ -179,7 +194,18 @@ export function Evening() {
     open.current.unwatch();
     open.current = null;
     const pieces = (await mic.current?.stop()) ?? [];
-    const text = skip ? Promise.resolve("") : transcribeAll(pieces, "satz").catch(() => "");
+    const tonight = kept.current;
+    const text = skip
+      ? // Skipped on purpose: what may have been recorded for it is not kept.
+        tonight.stored.then(() => removeAnswer(tonight.id, topic)).then(
+          () => "",
+          () => "",
+        )
+      : transcribeAll(pieces, "satz").catch(() => {
+          // Not understood for now: the recording stays on the device and is tried again later.
+          tonight.unheard = true;
+          return "";
+        });
     if (topic === "tag") {
       dayNote.current = text;
       return ask("wunsch");
@@ -195,15 +221,20 @@ export function Evening() {
     await mic.current?.close();
     audioMode("speaker");
 
+    const tonight = kept.current;
     let plan: Plan = { intention: "", signs: [], saved: false };
     try {
       const result = await postJson<{ intention: string; signs: string[] }>(
         "/api/evening",
-        { date: nightDate(), dayNote: await dayNote.current, wish },
+        { date: tonight.date || nightDate(), dayNote: await dayNote.current, wish },
         { slow: true },
       );
-      plan = { ...plan, ...result, saved: true };
+      plan = { ...plan, ...result, saved: !tonight.unheard };
+      // Everything said is on the server: the copies on the device can go.
+      await tonight.stored;
+      if (tonight.id && !tonight.unheard) await removeDream(tonight.id).catch(() => undefined);
     } catch (error) {
+      // The answers stay on the device; the start screen hands them in later.
       if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
     }
     if (gone.current) return;
@@ -235,13 +266,17 @@ export function Evening() {
     exercise(plan);
   }
 
-  /** Leaving in the middle: the microphone closes, and nothing more is said. */
+  /**
+   * Leaving in the middle: the microphone closes, and nothing more is said.
+   * What was answered so far stays on the device and is stored from the start screen.
+   */
   async function leave() {
     gone.current = true;
     open.current?.unwatch();
     open.current = null;
     hush.current?.();
     await mic.current?.close();
+    await kept.current.stored;
   }
 
   /** The exercise ends early; the night begins all the same. */
@@ -381,7 +416,8 @@ export function Evening() {
           <p className="dim small">Die Übung beginnt gleich von selbst.</p>
           {!plan.saved && (
             <p className="dim small" role="status">
-              Gerade gibt es keine Verbindung. Heute Abend wurde nichts gespeichert, die Übung geht trotzdem.
+              Deine Antworten sind auf dem Gerät gesichert und werden eingetragen, sobald es wieder eine
+              Verbindung gibt. Die Übung geht trotzdem.
             </p>
           )}
         </div>

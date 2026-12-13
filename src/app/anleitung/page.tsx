@@ -58,6 +58,7 @@ const MODES: Mode[] = [
       "Planst du eine Nachtübung, nennt dir der Abendmodus vor dem Start die Weckzeit, etwa fünf Stunden später. Den Wecker stellst du selbst in der Uhr-App, das kann die App nicht.",
       "Tippen musst du nach dem Start nicht mehr. Ein Tipp geht aber jederzeit sofort weiter, und „Überspringen“ lässt eine Frage aus.",
       "Der Tagesrückblick hilft am Morgen: Die App schlägt vor, womit ein Traum zusammenhängen könnte.",
+      "Deine Antworten liegen zuerst auf dem Gerät. Fehlt abends die Verbindung oder hörst du mittendrin auf, trägt die Startseite sie ein, sobald es wieder geht.",
     ],
   },
   {
@@ -110,10 +111,13 @@ const MODES: Mode[] = [
     steps: [
       "Tippe auf „Rückblick beginnen“.",
       "Die App fasst deine Woche zusammen, nennt neue und wiederkehrende Traumzeichen und vergleicht Nächte mit und ohne Nachtübung. Ein Tipp überspringt das Vorlesen.",
-      "Sie stellt dir eine Frage. Antworte und tippe, oder wähle „Überspringen“.",
+      "Sie stellt dir eine Frage. Antworte in Ruhe: Wenn du nichts mehr sagst, geht es von selbst weiter. Ein Tipp geht sofort weiter, „Überspringen“ lässt die Frage aus.",
       "Zum Schluss schlägt sie ein Traumzeichen vor, auf das du in der nächsten Woche achten kannst.",
     ],
-    notes: ["Frühere Rückblicke stehen auf derselben Seite darunter."],
+    notes: [
+      "Klappt das Abschicken deiner Antwort einmal nicht, bleibt sie erhalten: „Erneut versuchen“ schickt sie noch einmal, ohne dass du etwas neu sagen musst.",
+      "Frühere Rückblicke stehen auf derselben Seite darunter.",
+    ],
   },
 ];
 
@@ -185,9 +189,9 @@ export default function Page() {
           <List
             items={[
               "Tippen heißt „fertig“. Solange die App zuhört, kannst du irgendwo auf den Bildschirm tippen, auch mit geschlossenen Augen.",
-              "Am Morgen, am Abend und in der Nachtübung musst du nicht tippen: Die App merkt, wenn du nichts mehr sagst, und macht von selbst weiter. Beim Traumerzählen am Morgen wartet sie dafür am längsten, und nach nur ein paar Worten wartet sie länger als nach einer ganzen Erzählung.",
+              "Am Morgen, am Abend, in der Nachtübung und im Wochenrückblick musst du nicht tippen: Die App merkt, wenn du nichts mehr sagst, und macht von selbst weiter. Beim Traumerzählen am Morgen wartet sie dafür am längsten, und nach nur ein paar Worten wartet sie länger als nach einer ganzen Erzählung.",
               "Am Morgen sagt dir ein einzelner leiser Ton, dass die App nicht mehr zuhört. Vorher prüft sie, ob in der Aufnahme wirklich Worte sind: Ein Geräusch allein beendet nichts.",
-              "Im Flüstermodus und im Wochenrückblick tippst du weiterhin, wenn du fertig bist.",
+              "Nur im Flüstermodus tippst du weiterhin, wenn du fertig bist.",
               "Bleibt die Stimme einmal stumm, tippe einmal auf den Bildschirm. Das iPhone hält den Ton manchmal an, etwa nach einem Anruf, und ein Tipp weckt ihn wieder.",
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
               "Übersicht, Anleitung, Einstellungen und die ersten Bildschirme der Modi liegen als Blatt über der Startseite. Zieh ein Blatt von ganz oben nach unten, und es schließt sich. Bist du weiter unten in einer Liste, blättert dasselbe Ziehen nur zurück nach oben.",

@@ -11,6 +11,7 @@ import { useAwake } from "@/lib/client/awake";
 import { transcribeAll } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
 import { recordingSupported } from "@/lib/client/recorder";
+import { whenQuiet } from "@/lib/client/quiet";
 import { cachedSettings } from "@/lib/client/settings";
 import { openVoice, wait, type Voice } from "@/lib/client/voice";
 import { readingSeconds } from "@/lib/clips";
@@ -27,7 +28,15 @@ type Phase =
   /** The summary is read; afterwards the question follows. */
   | { name: "telling"; week: Week }
   | { name: "listening"; week: Week }
+  /** The answer is given but could not be handed in; it is kept for another try. */
+  | { name: "stuck"; week: Week; offline: boolean }
   | { name: "done"; week: Week };
+
+/**
+ * When the answer counts as finished without a tap. It is a question to think
+ * about, so the silence may last a little longer than in the evening.
+ */
+const ANSWER = { quiet: 5, unheard: 30, limit: 180 };
 
 /**
  * The week a review is about: on Sundays the one ending today, otherwise the
@@ -118,6 +127,10 @@ export function WeekReview() {
   const voice = useRef<Voice | null>(null);
   const hush = useRef<(() => void) | null>(null);
   const gone = useRef(false);
+  /** Calls off the watch for silence while the question is being answered. */
+  const unwatch = useRef<(() => void) | null>(null);
+  /** The answer as it was recorded, and its words once they are known: kept until the server has them. */
+  const given = useRef<{ pieces: Blob[]; said: string | null } | null>(null);
   const [level] = useState(() => () => mic.current?.level() ?? 0);
 
   useEffect(() => {
@@ -141,6 +154,7 @@ export function WeekReview() {
       });
     return () => {
       gone.current = true;
+      unwatch.current?.();
       hush.current?.();
       void mic.current?.close();
     };
@@ -203,33 +217,58 @@ export function WeekReview() {
       // Without a microphone the review ends without an answer.
       if (!mic.current) return answer(week, true);
       await mic.current.start();
+      given.current = null;
       setPhase({ name: "listening", week });
+      // Nobody has to tap: once the answer is followed by silence, the review goes on.
+      unwatch.current = whenQuiet(() => mic.current?.level() ?? 0, ANSWER, () => void answer(week, false));
     } catch (error) {
       fail(error);
     }
   }
 
   async function answer(week: Week, skip: boolean) {
+    // A tap and the silence may both end the answer; only the first counts.
+    unwatch.current?.();
+    unwatch.current = null;
+    if (given.current) return;
+    given.current = { pieces: [], said: skip ? "" : null };
+    setPhase({ name: "thinking" });
+    const pieces = (await mic.current?.stop().catch(() => [])) ?? [];
+    if (!skip) given.current.pieces = pieces;
+    await mic.current?.close();
+    audioMode("speaker");
+    await handIn(week);
+  }
+
+  /**
+   * Hands the answer in. If that fails, the review stays where it is with the
+   * answer kept, and can be tried again.
+   */
+  async function handIn(week: Week) {
+    const mine = given.current;
+    if (!mine) return;
     setPhase({ name: "thinking" });
     try {
-      const pieces = (await mic.current?.stop()) ?? [];
-      const said = skip ? "" : await transcribeAll(pieces, "satz").catch(() => "");
-      await mic.current?.close();
-      audioMode("speaker");
+      mine.said ??= await transcribeAll(mine.pieces, "satz");
       const result = await postJson<{ week: Week }>(
         "/api/week",
-        { step: "abschliessen", start: chosen.current, answer: said },
+        { step: "abschliessen", start: chosen.current, answer: mine.said },
         { slow: true },
       );
+      given.current = null;
       await close(result.week);
     } catch (error) {
-      fail(error);
+      if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+      if (gone.current) return;
+      setPhase({ name: "stuck", week, offline: error instanceof ApiError && error.offline });
     }
   }
 
   /** Leaving in the middle: the review stays open and can be taken up again. */
   async function leave() {
     gone.current = true;
+    unwatch.current?.();
+    unwatch.current = null;
     hush.current?.();
     await mic.current?.close();
   }
@@ -261,7 +300,7 @@ export function WeekReview() {
             {listening ? (
               <>
                 <span className={stage.live}>Ich höre zu</span>
-                Tippe, wenn du fertig bist.
+                Lass dir Zeit. Es geht von selbst weiter, wenn du nichts mehr sagst.
               </>
             ) : (
               "Tippe, um gleich zur Frage zu kommen."
@@ -293,6 +332,29 @@ export function WeekReview() {
               Das dauert länger als sonst.
             </p>
           </Later>
+        </div>
+        <Leave before={leave} />
+      </main>
+    );
+  }
+
+  if (phase.name === "stuck") {
+    const { week } = phase;
+    return (
+      <main className={`page center ${stage.screen}`}>
+        <div className={`stack fade-in ${stage.guide}`}>
+          <h2>{phase.offline ? "Gerade gibt es keine Verbindung" : "Das hat gerade nicht geklappt"}</h2>
+          <p className="dim" role="status">
+            Deine Antwort ist noch da. Versuch es gleich noch einmal, du musst nichts neu sagen.
+          </p>
+          <p className="dim small">
+            Beendest du jetzt, bleibt der Rückblick offen. Die Antwort gibst du dann beim nächsten Mal neu.
+          </p>
+        </div>
+        <div className="stack" style={{ alignItems: "center" }}>
+          <button className="btn btn-primary" onClick={() => handIn(week)}>
+            Erneut versuchen
+          </button>
         </div>
         <Leave before={leave} />
       </main>
