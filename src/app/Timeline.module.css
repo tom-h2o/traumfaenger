@@ -1,0 +1,277 @@
+/* The scrolling is the browser's own; only the stage inside is drawn by hand. */
+.wheel {
+  flex: 1 1 0;
+  min-height: 19rem;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 2%, #000 17%, #000 90%, transparent);
+  mask-image: linear-gradient(to bottom, transparent 2%, #000 17%, #000 90%, transparent);
+}
+
+.wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.wheel[data-ready] {
+  opacity: 1;
+}
+
+.track {
+  position: relative;
+  height: calc(var(--height, 100%) + var(--more));
+}
+
+.snap {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: start;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: var(--height, 100%);
+  overflow: hidden;
+  /* On a low screen the dreamcatcher gives way, so that its name still fits below. */
+  --ring: min(44vw, 11rem, var(--height, 100vh) * 0.36);
+  /* Where the stop in focus hangs. Above the middle: its name stands below it. */
+  --focus: 40%;
+  --down: 12rem;
+}
+
+/* The thread of the night. It ends at the dreamcatcher and goes on below its name. */
+.thread {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  margin-left: -0.75px;
+  background: linear-gradient(
+    to bottom,
+    rgba(232, 184, 107, 0.75),
+    rgba(190, 200, 235, 0.4) 35%,
+    rgba(190, 200, 235, 0.4) 65%,
+    rgba(240, 196, 140, 0.8)
+  );
+  opacity: calc(0.75 * var(--glow, 1) + 0.25);
+  --gap-from: calc(var(--focus) - var(--ring) / 2 - 2px);
+  --gap-to: calc(var(--focus) + var(--down) - 1.1rem);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 var(--gap-from),
+    transparent var(--gap-from),
+    transparent var(--gap-to),
+    #000 var(--gap-to)
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 var(--gap-from),
+    transparent var(--gap-from),
+    transparent var(--gap-to),
+    #000 var(--gap-to)
+  );
+  animation: spin-thread 1.4s var(--ease) both;
+}
+
+/* A glimmer wanders down the thread, as the night passes. */
+.thread::after {
+  content: "";
+  position: absolute;
+  left: -1.5px;
+  width: 4.5px;
+  height: 3.5rem;
+  border-radius: 3px;
+  background: linear-gradient(to bottom, transparent, rgba(255, 236, 200, 0.9), transparent);
+  filter: blur(1px);
+  animation: wander 11s linear 1.5s infinite both;
+}
+
+@keyframes spin-thread {
+  from {
+    clip-path: inset(0 -1rem 100% -1rem);
+  }
+  to {
+    clip-path: inset(0 -1rem 0 -1rem);
+  }
+}
+
+@keyframes wander {
+  from {
+    top: -12%;
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  to {
+    top: 104%;
+    opacity: 0;
+  }
+}
+
+.stops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Each stop is a point on the thread; everything about it is placed around that point. */
+.stop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--focus);
+  height: 0;
+  --far: 9;
+  transform: translate3d(0, var(--y, 0px), 0);
+  /* Shown large while in focus, as a bead on the thread otherwise. */
+  --large: clamp(0, calc(1 - var(--far) * 2.4), 1);
+  --small: clamp(0, calc(var(--far) * 2.4 - 1.2), 1);
+  /* Further away, fainter. */
+  --dim: clamp(0.3, calc(1.5 - var(--far) * 0.4), 1);
+}
+
+/* What can be tapped: the row of a bead, or the dreamcatcher with its name. */
+.link {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* From the top of this box down to the point on the thread. */
+  --point: 1.5rem;
+  top: calc(var(--point) * -1);
+  height: 3rem;
+  color: var(--text);
+  outline: none;
+}
+
+.stop[data-focus] .link {
+  --point: calc(var(--ring) / 2);
+  height: calc(var(--ring) + 5.2rem);
+}
+
+.link > span {
+  position: absolute;
+  display: block;
+}
+
+.ring {
+  left: 50%;
+  top: var(--point);
+  width: var(--ring);
+  height: var(--ring);
+  margin: calc(var(--ring) / -2) 0 0 calc(var(--ring) / -2);
+  opacity: clamp(0, calc(1 - var(--far) * 1.5), 1);
+  transform: scale(clamp(0.15, calc(1 - var(--far) * 0.85), 1));
+  filter: drop-shadow(0 0 26px rgba(232, 184, 107, calc(0.24 * var(--glow, 1))));
+  transition: filter 0.25s var(--ease);
+}
+
+.stop[data-focus] .link:active .ring {
+  filter: drop-shadow(0 0 34px rgba(232, 184, 107, calc(0.45 * var(--glow, 1))));
+}
+
+.link:focus-visible .ring,
+.link:focus-visible .bead {
+  outline: 2px solid var(--amber);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+
+.bead {
+  left: 50%;
+  top: var(--point);
+  width: 0.7rem;
+  height: 0.7rem;
+  margin: -0.35rem 0 0 -0.35rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--amber);
+  background: var(--night);
+  opacity: calc(var(--small) * var(--dim));
+}
+
+.when,
+.name {
+  top: var(--point);
+  width: calc(50% - 1.5rem);
+  padding: 0.75rem 0;
+  transform: translateY(-50%);
+  line-height: 1.25;
+  opacity: calc(var(--small) * var(--dim));
+}
+
+.when {
+  right: calc(50% + 1.5rem);
+  text-align: right;
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.name {
+  left: calc(50% + 1.5rem);
+  font-size: 1.1rem;
+}
+
+.title {
+  left: 0;
+  right: 0;
+  top: calc(var(--point) + var(--ring) / 2 + 0.9rem);
+  text-align: center;
+  opacity: var(--large);
+}
+
+.titleName {
+  display: block;
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 2rem;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.titleWhen {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.95rem;
+  color: var(--text-dim);
+}
+
+.extra {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--ring) / 2 + 5.6rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  opacity: var(--large);
+}
+
+.stop:not([data-focus]) .extra {
+  visibility: hidden;
+}
+
+.stop[data-special] .name,
+.stop[data-special] .titleName {
+  color: var(--amber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thread {
+    animation: none;
+  }
+
+  .thread::after {
+    display: none;
+  }
+}

@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { postJson } from "@/lib/client/api";
+import styles from "./BackAsleep.module.css";
 
 /**
  * Asks, the morning after a night practice, how falling asleep again went.
  * Those who are back asleep within about ten minutes have the best chances.
+ * `brief` takes little room, for the start page.
  */
-export function BackAsleep({ date }: { date: string }) {
+export function BackAsleep({ date, brief = false }: { date: string; brief?: boolean }) {
   const [state, setState] = useState<"open" | "saving" | "saved" | "failed">("open");
 
   async function answer(backAsleepQuickly: boolean) {
@@ -28,8 +30,8 @@ export function BackAsleep({ date }: { date: string }) {
     );
   }
   return (
-    <section className="glass card stack">
-      <p>Bist du nach der Nachtübung schnell wieder eingeschlafen?</p>
+    <section className={`glass card stack ${brief ? styles.brief : ""}`}>
+      <p>{brief ? "Nach der Übung schnell wieder eingeschlafen?" : "Bist du nach der Nachtübung schnell wieder eingeschlafen?"}</p>
       <div className="row">
         <button className="btn glass grow" onClick={() => answer(true)} disabled={state === "saving"}>
           Unter 10 Minuten

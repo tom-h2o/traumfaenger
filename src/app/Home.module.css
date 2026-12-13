@@ -1,36 +1,22 @@
+/* One screen, no scrolling of the page: the night in the middle takes what is left. */
 .home {
-  justify-content: space-between;
+  height: 100dvh;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .hello {
   font-family: var(--font-title), Georgia, serif;
   font-size: 1.5rem;
-  margin-top: 1rem;
+  margin-top: 0.5rem;
 }
 
-.start {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  color: var(--text);
-  padding: 0.75rem;
-  border-radius: 2rem;
-  filter: drop-shadow(0 0 28px rgba(232, 184, 107, calc(0.22 * var(--glow, 1))));
-  transition: transform 0.25s var(--ease);
+.space {
+  flex: 1 1 0;
+  min-height: 19rem;
 }
 
-.start:active {
-  transform: scale(0.97);
-}
-
-.startLabel {
-  font-family: var(--font-title), Georgia, serif;
-  font-size: 2rem;
-  letter-spacing: 0.01em;
-}
-
-.actions {
+.below {
   width: 100%;
   align-items: center;
   gap: 0.6rem;
@@ -46,49 +32,9 @@
   vertical-align: middle;
 }
 
-.modes {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.mode {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem 1.1rem;
-  border-radius: 1.1rem;
-  color: var(--text);
-  line-height: 1.25;
-  transition: transform 0.2s var(--ease);
-}
-
-.mode:active {
-  transform: scale(0.98);
-}
-
-.mode span:first-child {
-  white-space: nowrap;
-}
-
-.mode .small {
-  text-align: right;
-}
-
-.week {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  color: var(--text);
-  text-align: left;
-  border-color: rgba(232, 184, 107, 0.45);
-}
-
-.weekTitle {
-  font-family: var(--font-title), Georgia, serif;
-  font-size: 1.5rem;
-  color: var(--amber);
+.noDream {
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.95rem;
+  color: var(--text-dim);
 }

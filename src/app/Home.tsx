@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { BackAsleep } from "@/components/BackAsleep";
-import { Logo } from "@/components/Logo";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { keepClipsReady } from "@/lib/client/audio";
 import { fetchAuthStatus } from "@/lib/client/auth";
@@ -11,22 +10,23 @@ import { waitingDreams } from "@/lib/client/queue";
 import { fetchSettings } from "@/lib/client/settings";
 import { localDate, weekStart, type Week } from "@/lib/dream";
 import styles from "./Home.module.css";
+import { Timeline, type Stop } from "./Timeline";
 
-type ModeLink = { href: string; label: string; hint: string };
+const EVENING: Stop = { id: "abend", href: "/abend", name: "Abend", when: "vor dem Einschlafen" };
+const WHISPER: Stop = { id: "fluestern", href: "/fluestern?los=1", name: "Flüstern", when: "mitten in der Nacht" };
+const NIGHT: Stop = { id: "nacht", href: "/nacht", name: "Nachtübung", when: "nach dem Wecker" };
+const MORNING: Stop = { id: "morgen", href: "/morgen", name: "Traum erzählen", when: "nach dem Aufwachen" };
+const WEEK: Stop = { id: "woche", href: "/woche", name: "Wochenrückblick", when: "am Sonntag", special: true };
 
-const MORNING: ModeLink = { href: "/morgen", label: "Traum erzählen", hint: "nach dem Aufwachen" };
-const EVENING: ModeLink = { href: "/abend", label: "Abend", hint: "vor dem Einschlafen" };
-const WHISPER: ModeLink = { href: "/fluestern?los=1", label: "Flüstern", hint: "nachts ein paar Stichworte" };
-const NIGHT: ModeLink = { href: "/nacht", label: "Nachtübung", hint: "nach dem Wecker" };
+/** The night in order, from the evening to the morning. */
+const NIGHT_STOPS = [EVENING, WHISPER, NIGHT, MORNING];
 
-/** What the clock suggests: the mode that fits the hour comes first. */
-function byHour(hour: number): { hello: string; first: ModeLink; others: ModeLink[]; theme?: string } {
-  if (hour < 4) {
-    return { hello: "Gute Nacht", first: WHISPER, others: [NIGHT, MORNING, EVENING], theme: "nacht" };
-  }
-  if (hour < 11) return { hello: "Guten Morgen", first: MORNING, others: [EVENING, WHISPER, NIGHT] };
-  if (hour < 18) return { hello: "Guten Tag", first: MORNING, others: [EVENING, WHISPER, NIGHT] };
-  return { hello: "Guten Abend", first: EVENING, others: [MORNING, WHISPER, NIGHT], theme: "abend" };
+/** What the clock suggests: the stop that fits the hour is in focus. */
+function byHour(hour: number): { hello: string; likely: Stop; theme?: string } {
+  if (hour < 4) return { hello: "Gute Nacht", likely: WHISPER, theme: "nacht" };
+  if (hour < 11) return { hello: "Guten Morgen", likely: MORNING };
+  if (hour < 18) return { hello: "Guten Tag", likely: MORNING };
+  return { hello: "Guten Abend", likely: EVENING, theme: "abend" };
 }
 
 type Waiting = { count: number; state: "idle" | "uploading" | "offline" };
@@ -101,20 +101,38 @@ export function Home() {
   }
 
   const plan = byHour(now?.hour ?? 12);
-  const morning = plan.first === MORNING;
+  const morning = plan.likely === MORNING;
+
+  const noDreamButton = (
+    <>
+      <button
+        className={`btn glass ${styles.noDream}`}
+        onClick={rememberNoDream}
+        disabled={noDream === "saving" || noDream === "saved"}
+      >
+        {noDream === "saved" ? "Notiert: kein Traum erinnert" : "Kein Traum erinnert"}
+      </button>
+      {noDream === "failed" && (
+        <p className="small error" role="alert">
+          Das ging gerade nicht. Bitte später noch einmal tippen.
+        </p>
+      )}
+    </>
+  );
+  const stops = [
+    ...NIGHT_STOPS.map((stop) => (stop === MORNING ? { ...stop, extra: noDreamButton } : stop)),
+    // On Sundays the week's review follows the morning, until its last word is said.
+    ...(now?.sunday && weekOpen ? [WEEK] : []),
+  ];
 
   return (
-    <main className={`page center ${styles.home}`} data-theme={now ? plan.theme : undefined}>
+    <main className={`page ${styles.home}`} data-theme={now ? plan.theme : undefined}>
       <p className={`dim ${styles.hello}`}>{now ? plan.hello : " "}</p>
 
-      {/* Plain links throughout the app: a full page load is served from the
-          offline cache, which a client-side navigation is not. */}
-      <a href={plan.first.href} className={styles.start}>
-        <Logo size="min(50vw, 13rem)" />
-        <span className={styles.startLabel}>{plan.first.label}</span>
-      </a>
+      {/* The clock is only known on the device, so the night is drawn after loading. */}
+      {now ? <Timeline stops={stops} start={NIGHT_STOPS.indexOf(plan.likely)} /> : <div className={styles.space} />}
 
-      <div className={`stack ${styles.actions}`}>
+      <div className={`stack ${styles.below}`}>
         {waiting.count > 0 && (
           <p className="small amber" role="status">
             <span className={styles.dot} aria-hidden="true" />
@@ -124,41 +142,8 @@ export function Home() {
           </p>
         )}
 
-        {now?.sunday && weekOpen && (
-          <a href="/woche" className={`glass card ${styles.week}`}>
-            <span className={styles.weekTitle}>Wochenrückblick</span>
-            <span className="dim small">Zwei, drei Minuten über die Träume dieser Woche</span>
-          </a>
-        )}
-
         {/* Only in the morning: right after the practice nobody knows yet how falling asleep went. */}
-        {now && morning && askBackAsleep && <BackAsleep date={localDate()} />}
-
-        <nav className={styles.modes} aria-label="Weitere Modi">
-          {plan.others.map((mode) => (
-            <a key={mode.href} href={mode.href} className={`glass ${styles.mode}`}>
-              <span>{mode.label}</span>
-              <span className="dim small">{mode.hint}</span>
-            </a>
-          ))}
-        </nav>
-
-        {morning && (
-          <>
-            <button
-              className="btn glass btn-wide"
-              onClick={rememberNoDream}
-              disabled={noDream === "saving" || noDream === "saved"}
-            >
-              {noDream === "saved" ? "Notiert: kein Traum erinnert" : "Kein Traum erinnert"}
-            </button>
-            {noDream === "failed" && (
-              <p className="small error" role="alert">
-                Das konnte gerade nicht gespeichert werden. Bitte später noch einmal tippen.
-              </p>
-            )}
-          </>
-        )}
+        {now && morning && askBackAsleep && <BackAsleep date={localDate()} brief />}
 
         <div className="row">
           <a href="/traeume" className="btn btn-quiet">

@@ -23,7 +23,7 @@ const MODES: Mode[] = [
     name: "Traum erzählen",
     purpose: "Der Morgenmodus. Aus dem, was du erzählst, wird ein Eintrag im Tagebuch.",
     when: "Gleich nach dem Aufwachen, noch im Bett. Träume verblassen in den ersten Minuten.",
-    open: "Von 4 bis 18 Uhr ist er das große Symbol auf der Startseite, sonst steht er in der Liste darunter.",
+    open: "Von 4 bis 18 Uhr hängt er groß in der Mitte der Startseite. Sonst ist er der unterste Punkt am Faden: Tippe ihn an oder wische dorthin.",
     path: "/morgen",
     steps: [
       "Tippe auf „Aufnahme starten“. Eine kurze Ansage erinnert dich, liegen zu bleiben. Ein Tipp überspringt sie.",
@@ -36,7 +36,7 @@ const MODES: Mode[] = [
       "Hast du nachts etwas geflüstert oder abends einen Vorsatz gefasst, steht beides auf dem ersten Bildschirm, und die Rückfragen gehen darauf ein.",
       "„Deutung anfragen“ schreibt eine Deutung zum Traum. Sie ist eine Spekulation und bleibt vom Eintrag getrennt.",
       "Wechselst du mitten in der Aufnahme die App, pausiert sie. Ein Tipp setzt sie fort.",
-      "Kein Traum da? Tippe auf der Startseite auf „Kein Traum erinnert“. So stimmt die Erinnerungsquote.",
+      "Kein Traum da? Tippe auf der Startseite unter „Traum erzählen“ auf „Kein Traum erinnert“. So stimmt die Erinnerungsquote.",
     ],
   },
   {
@@ -44,7 +44,7 @@ const MODES: Mode[] = [
     name: "Abend",
     purpose: "Ein paar Minuten im Bett, die die Nacht vorbereiten.",
     when: "Abends, wenn du schon liegst. Ab 15 Uhr zählt der Abend zur kommenden Nacht.",
-    open: "Ab 18 Uhr ist er das große Symbol auf der Startseite, sonst steht er in der Liste darunter.",
+    open: "Ab 18 Uhr hängt er groß in der Mitte der Startseite. Sonst ist er der oberste Punkt am Faden: Tippe ihn an oder wische dorthin.",
     path: "/abend",
     steps: [
       "Tippe auf „Beginnen“.",
@@ -64,7 +64,7 @@ const MODES: Mode[] = [
     name: "Flüstern",
     purpose: "Ein paar Stichworte in der Nacht, ohne richtig wach zu werden.",
     when: "Wenn du nachts aus einem Traum aufwachst und gleich weiterschlafen willst.",
-    open: "Von Mitternacht bis 4 Uhr ist er das große Symbol auf der Startseite, sonst steht er in der Liste darunter. Von der Startseite aus beginnt die Aufnahme sofort.",
+    open: "Von Mitternacht bis 4 Uhr hängt er groß in der Mitte der Startseite, sonst ist er ein Punkt am Faden. Von der Startseite aus beginnt die Aufnahme sofort.",
     path: "/fluestern?los=1",
     steps: [
       "Der Bildschirm ist schwarz, damit nichts blendet. Die Aufnahme läuft schon; ein schwacher Punkt folgt deiner Stimme.",
@@ -83,7 +83,7 @@ const MODES: Mode[] = [
     name: "Nachtübung",
     purpose: "Wach werden, kurz erinnern, mit einer Übung wieder einschlafen. Das erhöht die Chance auf einen Klartraum.",
     when: "Nach etwa fünf Stunden Schlaf, wenn dein Wecker klingelt. Ein- bis zweimal pro Woche genügt.",
-    open: "Über die Liste auf der Startseite, oder von selbst über einen Kurzbefehl, sobald du den Wecker stoppst.",
+    open: "Über den Punkt „Nachtübung“ am Faden der Startseite, oder von selbst über einen Kurzbefehl, sobald du den Wecker stoppst.",
     path: "/nacht",
     steps: [
       "Tippe irgendwo, um zu beginnen. Der Bildschirm bleibt fast schwarz.",
@@ -103,7 +103,7 @@ const MODES: Mode[] = [
     name: "Wochenrückblick",
     purpose: "Ein kurzes Gespräch über die Träume der Woche.",
     when: "Sonntags, wann du magst. Es kommt keine Benachrichtigung.",
-    open: "Sonntags erscheint auf der Startseite eine Karte. An anderen Tagen findest du ihn in der Übersicht.",
+    open: "Sonntags hängt er auf der Startseite als letzter Punkt am Faden, unter dem Morgen. An anderen Tagen findest du ihn in der Übersicht.",
     path: "/woche",
     steps: [
       "Tippe auf „Rückblick beginnen“.",
@@ -169,8 +169,9 @@ export default function Page() {
             </li>
           </ol>
           <p className="dim small">
-            Die Startseite zeigt groß, was zur Uhrzeit passt. Alles andere steht in der Liste
-            darunter.
+            Die Startseite zeigt die Nacht als Faden, oben der Abend, unten der Morgen. Groß in der
+            Mitte hängt, was zur Uhrzeit passt. Wische am Faden entlang oder tippe einen Punkt an,
+            um etwas anderes zu öffnen.
           </p>
         </section>
 
