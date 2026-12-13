@@ -148,11 +148,20 @@ export async function speak(
 // --- Fixed texts -----------------------------------------------------------
 
 /** What is stored about each generated file, per voice. */
-type Manifest = Record<string, Record<string, { hash: string; type: string; createdAt: string }>>;
+type Manifest = Record<
+  string,
+  Record<string, { hash: string; type: string; createdAt: string; file?: string }>
+>;
 const MANIFEST = "audio/manifest.json";
 
-const fileName = (voice: string, id: string, type: string) =>
-  `audio/${voice.replace(/[^A-Za-z0-9_-]/g, "_")}/${id}.${type === "audio/wav" ? "wav" : "mp3"}`;
+const CLIP_TYPE = mock ? "audio/wav" : "audio/mpeg";
+const folder = (voice: string) => `audio/${voice.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+/** Where files lay before their name carried the fingerprint. */
+const oldFileName = (voice: string, id: string, type: string) =>
+  `${folder(voice)}/${id}.${type === "audio/wav" ? "wav" : "mp3"}`;
+/** The fingerprint is part of the name, so a file is found without looking anything up. */
+const fileName = (voice: string, id: string, hash: string) =>
+  `${folder(voice)}/${id}.${hash}.${CLIP_TYPE === "audio/wav" ? "wav" : "mp3"}`;
 
 /** Changes whenever the audio would sound different: text, tempo or model. */
 const fingerprint = (entry: Clip, settings: Settings) =>
@@ -164,12 +173,12 @@ const fingerprint = (entry: Clip, settings: Settings) =>
 export type ClipStatus = "fehlt" | "erzeugt" | "veraltet";
 export type ClipInfo = Clip & {
   status: ClipStatus;
-  /** Identifies the stored file; part of its address, so a new file is fetched afresh. */
-  version: string | null;
+  /** Identifies the audio as it should sound now; devices keep their copy under it. */
+  version: string;
 };
 
 export type ClipOverview = {
-  /** Whether a voice was chosen in the settings; nothing is generated before. */
+  /** Whether a voice was chosen in the settings. */
   voiceChosen: boolean;
   voiceName: string;
   clips: ClipInfo[];
@@ -184,37 +193,85 @@ export async function clipOverview(): Promise<ClipOverview> {
     voiceName: settings.voiceName,
     clips: CLIPS.map((entry) => {
       const file = stored[entry.id];
-      const status: ClipStatus = !file ? "fehlt" : file.hash === fingerprint(entry, settings) ? "erzeugt" : "veraltet";
-      return { ...entry, status, version: file?.hash ?? null };
+      const version = fingerprint(entry, settings);
+      const status: ClipStatus = !file ? "fehlt" : file.hash === version ? "erzeugt" : "veraltet";
+      return { ...entry, status, version };
     }),
   };
 }
 
-/** Generates one fixed text for the chosen voice and stores the file. */
-export async function generateClip(id: string): Promise<void> {
-  const entry = clip(id);
-  const settings = await loadSettings();
-  if (!settings.voiceId) throw new HttpError(409, "Wähle zuerst in den Einstellungen eine Stimme.");
-  const speech = await synthesize(entry.text, settings.voiceId, settings.speed[entry.mode]);
-  await writeFileBytes(fileName(settings.voiceId, id, speech.type), speech.audio, speech.type);
-  // Read just before writing: several texts are generated one after another.
-  const manifest = (await readJson<Manifest>(MANIFEST)) ?? {};
-  manifest[settings.voiceId] = {
-    ...manifest[settings.voiceId],
-    [id]: { hash: fingerprint(entry, settings), type: speech.type, createdAt: new Date().toISOString() },
-  };
-  await writeJson(MANIFEST, manifest);
+// Several texts are generated side by side; the list of them is written one at a time.
+let manifestTurn: Promise<unknown> = Promise.resolve();
+
+function noteClip(voice: string, id: string, hash: string, file: string): Promise<void> {
+  const turn = manifestTurn.then(async () => {
+    const manifest = (await readJson<Manifest>(MANIFEST)) ?? {};
+    manifest[voice] = {
+      ...manifest[voice],
+      [id]: { hash, type: CLIP_TYPE, createdAt: new Date().toISOString(), file },
+    };
+    await writeJson(MANIFEST, manifest);
+  });
+  manifestTurn = turn.catch(() => undefined);
+  return turn;
 }
 
-/** The stored audio of a fixed text in the chosen voice, or null when there is none. */
-export async function readClip(id: string): Promise<Speech | null> {
+/** Texts being generated right now, so that two requests for one do not both pay for it. */
+const making = new Map<string, Promise<Speech>>();
+
+function makeClip(entry: Clip, settings: Settings, voice: string): Promise<Speech> {
+  const hash = fingerprint(entry, settings);
+  const file = fileName(voice, entry.id, hash);
+  let pending = making.get(file);
+  if (!pending) {
+    pending = (async () => {
+      const speech = await synthesize(entry.text, voice, settings.speed[entry.mode]);
+      await writeFileBytes(file, speech.audio, CLIP_TYPE);
+      // The list only feeds the admin area; the audio is there without it.
+      await noteClip(voice, entry.id, hash, file).catch((error) =>
+        console.error("Liste der Audiotexte konnte nicht geschrieben werden", error),
+      );
+      return speech;
+    })();
+    making.set(file, pending);
+    void pending.catch(() => undefined).then(() => making.delete(file));
+  }
+  return pending;
+}
+
+/** Generates one fixed text for the chosen voice and stores the file. */
+export async function generateClip(id: string): Promise<void> {
   const settings = await loadSettings();
-  if (!settings.voiceId) return null;
-  const manifest = (await readJson<Manifest>(MANIFEST)) ?? {};
-  const file = manifest[settings.voiceId]?.[id];
-  if (!file) return null;
-  const stored = await readFileBytes(fileName(settings.voiceId, id, file.type));
-  return stored ? { audio: stored.data, type: stored.type } : null;
+  if (!settings.voiceId) throw new HttpError(409, "Wähle zuerst in den Einstellungen eine Stimme.");
+  await makeClip(clip(id), settings, settings.voiceId);
+}
+
+/**
+ * The audio of a fixed text as it should sound now, with its version. What is
+ * not stored yet, or was stored for another tempo or wording, is generated on
+ * the spot, so the app never stays silent for want of a prepared file.
+ */
+export async function clipAudio(id: string): Promise<Speech & { version: string }> {
+  const entry = clip(id);
+  const settings = await loadSettings();
+  const voice = await resolveVoice(settings);
+  const version = fingerprint(entry, settings);
+
+  const stored = await readFileBytes(fileName(voice, id, version));
+  if (stored) return { audio: stored.data, type: stored.type, version };
+
+  // Generated in the admin area before file names carried the fingerprint.
+  const listed = ((await readJson<Manifest>(MANIFEST)) ?? {})[voice]?.[id];
+  if (listed?.hash === version && !listed.file) {
+    const old = await readFileBytes(oldFileName(voice, id, listed.type));
+    if (old) {
+      // Put where it is found at once from now on. If that fails, this way still works.
+      await writeFileBytes(fileName(voice, id, version), old.data, old.type).catch(() => undefined);
+      return { audio: old.data, type: old.type, version };
+    }
+  }
+
+  return { ...(await makeClip(entry, settings, voice)), version };
 }
 
 // --- Account usage ---------------------------------------------------------

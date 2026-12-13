@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { BackAsleep } from "@/components/BackAsleep";
 import { Logo } from "@/components/Logo";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { keepClipsReady } from "@/lib/client/audio";
 import { fetchAuthStatus } from "@/lib/client/auth";
 import { uploadWaiting } from "@/lib/client/dreams";
 import { waitingDreams } from "@/lib/client/queue";
@@ -52,7 +53,13 @@ export function Home() {
         if (!status.authenticated) return goToSignIn();
 
         // Keep the settings fresh on this device, so every mode knows them at once.
-        void fetchSettings().catch(() => undefined);
+        // The spoken texts are fetched ahead as well: then evening and night
+        // have their voice at once, even with a weak connection.
+        void fetchSettings()
+          .then((settings) => {
+            if (Object.values(settings.speech).some(Boolean)) return keepClipsReady();
+          })
+          .catch(() => undefined);
         void getJson<{ askBackAsleep: boolean }>(`/api/morning/context?date=${localDate()}`)
           .then((context) => !cancelled && setAskBackAsleep(context.askBackAsleep))
           .catch(() => undefined);

@@ -32,6 +32,30 @@ export function audioMode(mode: "conversation" | "speaker") {
   declareSession(mode === "conversation" ? "play-and-record" : "playback");
 }
 
+/** Starts the sound again if the system has paused it. Works for certain only from a tap. */
+function nudge(): void {
+  if (context && context.state !== "running" && document.visibilityState === "visible") {
+    void context.resume().catch(() => undefined);
+  }
+}
+
+let watching = false;
+
+/**
+ * iOS pauses a page's sound on its own: after a call, after Siri, when the
+ * microphone is released or the app comes back from the background. Nothing
+ * announces that; whatever plays next is simply not heard. So the sound is
+ * started again at every chance, above all at every tap.
+ */
+function watchForPauses(): void {
+  if (watching) return;
+  watching = true;
+  for (const type of ["pointerdown", "touchend", "keydown"]) {
+    document.addEventListener(type, nudge, { capture: true, passive: true });
+  }
+  document.addEventListener("visibilitychange", nudge);
+}
+
 /** Call from a tap, before anything that waits. */
 export function unlockAudio(mode: "conversation" | "speaker"): void {
   audioMode(mode);
@@ -40,11 +64,32 @@ export function unlockAudio(mode: "conversation" | "speaker"): void {
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Context) return;
-    context ??= new Context();
-    if (context.state !== "running") void context.resume().catch(() => undefined);
+    if (!context) {
+      context = new Context();
+      context.addEventListener("statechange", nudge);
+    }
+    nudge();
+    watchForPauses();
   } catch {
     context = null;
   }
+}
+
+/**
+ * Makes sure sound can come out right now, waiting a moment for the system if
+ * it had paused it. False means: whatever is played now would not be heard.
+ */
+export async function wakeAudio(): Promise<boolean> {
+  const audio = context;
+  if (!audio) return false;
+  const running = () => (audio.state as string) === "running";
+  if (running()) return true;
+  try {
+    await Promise.race([audio.resume(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+  } catch {
+    // Not allowed right now; the next tap will do it.
+  }
+  return running();
 }
 
 // --- Tones ------------------------------------------------------------------
@@ -84,18 +129,23 @@ export function chime(kind: keyof typeof CHIMES, loudness = 0.14): void {
 
 // --- Speech -----------------------------------------------------------------
 
-const SPEECH_TIMEOUT_MS = 8000;
+const SPEECH_TIMEOUT_MS = 12_000;
+// A fixed text that is not stored yet is generated while the request waits.
+const CLIP_TIMEOUT_MS = 20_000;
 /** Set once the server says it has no voice, so later questions do not wait. */
 let noVoice = false;
 
-async function decode(response: Response): Promise<AudioBuffer | null> {
+async function decode(bytes: ArrayBuffer): Promise<AudioBuffer | null> {
   const audio = context;
-  if (!audio || !response.ok) return null;
-  const bytes = await response.arrayBuffer();
-  // The callback form also works on older Safari versions.
-  return new Promise<AudioBuffer>((resolve, reject) => {
-    void audio.decodeAudioData(bytes, resolve, reject)?.catch?.(() => undefined);
-  });
+  if (!audio) return null;
+  try {
+    // The callback form also works on older Safari versions.
+    return await new Promise<AudioBuffer>((resolve, reject) => {
+      void audio.decodeAudioData(bytes, resolve, reject)?.catch?.(() => undefined);
+    });
+  } catch {
+    return null;
+  }
 }
 
 /** Fetches `text` as spoken audio in the voice of a mode. Null means: show the text only. */
@@ -113,23 +163,93 @@ export async function loadSpeech(
       signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS),
     });
     if (response.status === 503) noVoice = true;
-    return await decode(response);
+    return response.ok ? await decode(await response.arrayBuffer()) : null;
   } catch {
     return null;
   }
 }
 
-/** Fetches one of the fixed texts as audio. `version` names the stored file. */
-export async function loadClip(id: string, version: string): Promise<AudioBuffer | null> {
-  if (!context) return null;
+// --- Fixed texts ------------------------------------------------------------
+
+// The fixed texts are the same every night, so each device keeps its copies.
+// They then play at once and without a connection.
+const KEPT = "tf-audio";
+
+const clipAddress = (id: string, version: string | null) =>
+  `/api/clips?id=${encodeURIComponent(id)}${version ? `&v=${encodeURIComponent(version)}` : ""}`;
+
+const isClip = (request: Request, id: string) => new URL(request.url).searchParams.get("id") === id;
+
+/** The copy kept on this device: of that version, or of any when `version` is null. */
+async function keptClip(id: string, version: string | null): Promise<ArrayBuffer | null> {
   try {
-    const response = await fetch(`/api/clips?id=${encodeURIComponent(id)}&v=${encodeURIComponent(version)}`, {
-      credentials: "same-origin",
-      signal: AbortSignal.timeout(SPEECH_TIMEOUT_MS),
-    });
-    return await decode(response);
+    const store = await caches.open(KEPT);
+    const hit = version
+      ? await store.match(clipAddress(id, version))
+      : await store.match((await store.keys()).find((request) => isClip(request, id)) ?? "/none");
+    return hit ? await hit.arrayBuffer() : null;
   } catch {
     return null;
+  }
+}
+
+async function keepClip(id: string, version: string, bytes: ArrayBuffer, type: string): Promise<void> {
+  try {
+    const store = await caches.open(KEPT);
+    for (const request of await store.keys()) if (isClip(request, id)) await store.delete(request);
+    await store.put(clipAddress(id, version), new Response(bytes, { headers: { "Content-Type": type } }));
+  } catch {
+    // Without storage the text is fetched each time.
+  }
+}
+
+/**
+ * The bytes of a fixed text: from this device if it holds that version,
+ * otherwise from the server, which generates what is missing. `version` is null
+ * when the server could not be asked; any copy on the device will do then.
+ */
+async function clipBytes(id: string, version: string | null): Promise<ArrayBuffer | null> {
+  const kept = await keptClip(id, version);
+  if (kept) return kept;
+  try {
+    const response = await fetch(clipAddress(id, version), {
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(CLIP_TIMEOUT_MS),
+    });
+    if (response.ok) {
+      const bytes = await response.arrayBuffer();
+      const served = response.headers.get("X-Clip-Version") ?? version;
+      // A copy of its own: decoding takes the bytes away.
+      if (served) await keepClip(id, served, bytes.slice(0), response.headers.get("Content-Type") ?? "audio/mpeg");
+      return bytes;
+    }
+  } catch {
+    // No connection, or too slow.
+  }
+  // The server cannot help right now: an older recording is better than silence.
+  return version ? keptClip(id, null) : null;
+}
+
+/** Fetches one of the fixed texts as audio. */
+export async function loadClip(id: string, version: string | null): Promise<AudioBuffer | null> {
+  if (!context) return null;
+  const bytes = await clipBytes(id, version);
+  return bytes ? decode(bytes) : null;
+}
+
+/**
+ * Brings the device's copies of the fixed texts up to date, one after the
+ * other. Meant for a quiet moment, so that evening and night find everything
+ * in place. Needs no tap: nothing is played.
+ */
+export async function keepClipsReady(): Promise<void> {
+  try {
+    const response = await fetch("/api/clips", { credentials: "same-origin" });
+    if (!response.ok) return;
+    const { clips } = (await response.json()) as { clips: { id: string; version: string }[] };
+    for (const clip of clips) await clipBytes(clip.id, clip.version);
+  } catch {
+    // Tried again the next time the app is opened.
   }
 }
 

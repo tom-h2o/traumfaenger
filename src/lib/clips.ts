@@ -1,9 +1,10 @@
 import type { Mode } from "./settings";
 
 /**
- * The fixed texts the app speaks. They are turned into audio once per voice in
- * the admin area and then played from storage, so they cost nothing per night.
- * Changing a text here marks its audio as outdated.
+ * The fixed texts the app speaks. Each is turned into audio once per voice,
+ * when it is first needed or ahead of time in the admin area, and then played
+ * from storage, so they cost nothing per night. Changing a text here makes the
+ * app generate its audio anew.
  */
 export type Clip = { id: string; mode: Mode; group: string; title: string; text: string };
 
@@ -21,14 +22,14 @@ export const CLIPS: Clip[] = [
     mode: "abend",
     group: "Abendmodus",
     title: "Frage zum Tag",
-    text: "Was hat dich heute beschäftigt? Ein Satz genügt. Tippe, wenn du fertig bist.",
+    text: "Was hat dich heute beschäftigt? Ein Satz genügt.",
   },
   {
     id: "abend-wunsch",
     mode: "abend",
     group: "Abendmodus",
     title: "Frage zum Wunschtraum",
-    text: "Wovon möchtest du heute Nacht träumen? Tippe, wenn du fertig bist.",
+    text: "Wovon möchtest du heute Nacht träumen?",
   },
   {
     id: "abend-mild-1",
@@ -57,7 +58,7 @@ export const CLIPS: Clip[] = [
     mode: "nacht",
     group: "Nachtübung",
     title: "Frage nach dem Traum",
-    text: "An welchen Traum erinnerst du dich gerade? Erzähl leise, und tippe, wenn du fertig bist.",
+    text: "An welchen Traum erinnerst du dich gerade? Erzähl leise. Danach beginnt die Übung von selbst.",
   },
 
   {

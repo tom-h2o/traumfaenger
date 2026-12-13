@@ -59,7 +59,6 @@ type Session = {
 export function Morning() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
   const [context, setContext] = useState<Context>(NO_CONTEXT);
-  const [briefingMissing, setBriefingMissing] = useState(false);
   const session = useRef<Session | null>(null);
   const phaseRef = useRef(phase);
   useEffect(() => {
@@ -78,13 +77,8 @@ export function Morning() {
       .catch((error) => {
         if (error instanceof ApiError && error.unauthenticated) goToSignIn();
       });
-    void currentSettings().then(async (settings) => {
-      if (!settings.speech.morgen || !settings.briefing || !settings.voiceId) return;
-      const overview = await getJson<{ clips: { id: string; version: string | null }[] }>("/api/clips").catch(
-        () => null,
-      );
-      setBriefingMissing(Boolean(overview) && !overview!.clips.find((entry) => entry.id === "morgenansage")?.version);
-    });
+    // Keep the settings fresh on this device; they decide whether the morning speaks.
+    void currentSettings();
   }, []);
 
   function record(current: Session, question: string | null) {
@@ -318,12 +312,6 @@ export function Morning() {
           <span className={stage.ringLabel}>Aufnahme starten</span>
         </button>
         <div className="stack" style={{ alignItems: "center", gap: "0.25rem" }}>
-          {briefingMissing && (
-            <p className="dim small">
-              Die Morgenansage gibt es für deine Stimme noch nicht. Du erzeugst sie im{" "}
-              <a href="/admin">Admin-Bereich</a>.
-            </p>
-          )}
           <a href="/" className="btn btn-quiet">
             Zurück
           </a>

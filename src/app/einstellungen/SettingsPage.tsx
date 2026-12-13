@@ -172,11 +172,12 @@ export function SettingsPage() {
         )}
         {speaks && settings.voiceId && (
           <p className="dim small">
-            Nach einem Wechsel der Stimme oder des Tempos müssen die festen Audiotexte im{" "}
+            Nach einem Wechsel der Stimme oder des Tempos erzeugt die App die festen Audiotexte neu,
+            sobald sie sie braucht. Im{" "}
             <a href="/admin" className="amber">
               Admin-Bereich
             </a>{" "}
-            neu erzeugt werden.
+            geht das auch vorab.
           </p>
         )}
       </section>

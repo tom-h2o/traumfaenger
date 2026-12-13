@@ -107,7 +107,8 @@ function Clips() {
       <h2>Feste Audiotexte</h2>
       <p className="dim small">
         Ansagen und Übungen, die immer gleich klingen. Sie werden einmal für deine Stimme erzeugt
-        und danach nur noch abgespielt.
+        und danach nur noch abgespielt. Was fehlt, erzeugt die App von selbst, sobald sie es
+        braucht; hier kannst du es vorab tun.
       </p>
 
       {!overview.voiceChosen ? (

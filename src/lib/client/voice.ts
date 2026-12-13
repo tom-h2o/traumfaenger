@@ -1,9 +1,9 @@
 import { clip as clipText, readingSeconds, type Step } from "@/lib/clips";
 import { VOLUME, type Mode, type Settings } from "@/lib/settings";
 import { getJson } from "./api";
-import { loadClip, loadSpeech, play, type Playback } from "./audio";
+import { loadClip, loadSpeech, play, wakeAudio, type Playback } from "./audio";
 
-type Overview = { voiceChosen: boolean; clips: { id: string; version: string | null }[] };
+type Overview = { clips: { id: string; version: string }[] };
 
 /**
  * The app's voice in one mode. It plays the fixed texts from storage and
@@ -13,8 +13,6 @@ type Overview = { voiceChosen: boolean; clips: { id: string; version: string | n
 export type Voice = {
   /** Whether the app speaks in this mode at all. */
   enabled: boolean;
-  /** Fixed texts of this mode that have no audio yet for the chosen voice. */
-  missing: () => Promise<boolean>;
   /**
    * Plays a fixed text. If its audio is not there within `patience`
    * milliseconds, null comes back and nothing is played later either.
@@ -24,14 +22,13 @@ export type Voice = {
   text: (text: string, volume?: number, patience?: number) => Promise<Playback | null>;
 };
 
-const PATIENCE_MS = 9000;
+const PATIENCE_MS = 12_000;
 
 const within = <T,>(work: Promise<T>, ms: number): Promise<T | null> =>
   Promise.race([work, new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 
 const SILENT: Voice = {
   enabled: false,
-  missing: async () => false,
   clip: async () => null,
   text: async () => null,
 };
@@ -43,7 +40,8 @@ const SILENT: Voice = {
 export function openVoice(mode: Mode, settings: Settings, clips: string[]): Voice {
   if (!settings.speech[mode]) return SILENT;
 
-  // A hanging connection must not hold anything up: no list means no fixed audio.
+  // The list says which version of each text is current. A hanging connection
+  // must not hold anything up: without the list, the device's own copies play.
   const overview = within(
     getJson<Overview>("/api/clips").catch(() => null),
     5000,
@@ -52,35 +50,34 @@ export function openVoice(mode: Mode, settings: Settings, clips: string[]): Voic
   const buffer = (id: string) => {
     let loading = buffers.get(id);
     if (!loading) {
-      loading = overview.then((data) => {
-        const version = data?.clips.find((entry) => entry.id === id)?.version;
-        return version ? loadClip(id, version) : null;
+      const attempt = overview.then((data) =>
+        loadClip(id, data?.clips.find((entry) => entry.id === id)?.version ?? null),
+      );
+      loading = attempt;
+      buffers.set(id, attempt);
+      // A failed attempt is not the last word: the next line tries again.
+      void attempt.then((audio) => {
+        if (!audio && buffers.get(id) === attempt) buffers.delete(id);
       });
-      buffers.set(id, loading);
     }
     return loading;
   };
   clips.forEach(buffer);
 
+  /** Plays, unless the system would swallow the sound right now. */
+  const heard = async (audio: AudioBuffer | null, volume: number) =>
+    audio && (await wakeAudio()) ? play(audio, volume * VOLUME[mode]) : null;
+
   return {
     enabled: true,
-    missing: async () => {
-      const data = await overview;
-      return Boolean(data) && clips.some((id) => !data!.clips.find((entry) => entry.id === id)?.version);
-    },
-    clip: async (id, volume = 1, patience = PATIENCE_MS) => {
-      const audio = await within(buffer(id), patience);
-      return audio ? play(audio, volume * VOLUME[mode]) : null;
-    },
-    text: async (text, volume = 1, patience = PATIENCE_MS) => {
-      const audio = await within(loadSpeech(text, { mode }), patience);
-      return audio ? play(audio, volume * VOLUME[mode]) : null;
-    },
+    clip: async (id, volume = 1, patience = PATIENCE_MS) => heard(await within(buffer(id), patience), volume),
+    text: async (text, volume = 1, patience = PATIENCE_MS) =>
+      heard(await within(loadSpeech(text, { mode }), patience), volume),
   };
 }
 
 /** A pause that can be cut short. */
-function wait(seconds: number): Playback {
+export function wait(seconds: number): Playback {
   let finish: () => void = () => undefined;
   const done = new Promise<void>((resolve) => (finish = resolve));
   const timer = setTimeout(finish, seconds * 1000);
@@ -105,7 +102,13 @@ export type Run = {
  * Leads through a guided exercise: speaks each line, then leaves its pause.
  * Without audio a line stays on screen for as long as reading it takes.
  */
-export function runExercise(steps: Step[], voice: Voice, onStep: (index: number) => void): Run {
+export function runExercise(
+  steps: Step[],
+  voice: Voice,
+  onStep: (index: number) => void,
+  /** Called when a line could not be spoken although the voice is on. */
+  onSilent?: (index: number) => void,
+): Run {
   let stopped = false;
   let current: Playback | null = null;
 
@@ -120,6 +123,7 @@ export function runExercise(steps: Step[], voice: Voice, onStep: (index: number)
       };
       const spoken = await voice.clip(step.clip, step.volume);
       if (stopped) return spoken?.stop();
+      if (!spoken && voice.enabled) onSilent?.(index);
       await interruptible(spoken ?? wait(readingSeconds(clipText(step.clip).text)));
       if (stopped) return;
       if (!skipped) await interruptible(wait(step.pause));

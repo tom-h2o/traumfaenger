@@ -10,6 +10,7 @@ import { useAwake } from "@/lib/client/awake";
 import { uploadOne } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
 import { enqueue, removeDream } from "@/lib/client/queue";
+import { whenQuiet } from "@/lib/client/quiet";
 import { recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings } from "@/lib/client/settings";
 import { openVoice, runExercise, type Run, type Voice } from "@/lib/client/voice";
@@ -22,11 +23,17 @@ type Phase =
   | { name: "intro" }
   | { name: "asking" }
   | { name: "listening" }
-  | { name: "exercise"; kind: Exercise; index: number }
+  /** `silent`: the voice is on, but this line could not be played. */
+  | { name: "exercise"; kind: Exercise; index: number; silent: boolean }
   | { name: "end" };
 
 const other = (kind: Exercise): Exercise => (kind === "MILD" ? "SSILD" : "MILD");
 const QUESTION = "nacht-frage";
+/**
+ * When the dream counts as told without a tap. Half asleep, people speak
+ * slowly and with long gaps, so the silence has to last.
+ */
+const TELLING = { quiet: 8, unheard: 40, limit: 300 };
 
 /**
  * Wake back to bed: after the alarm, a short question about the dream just
@@ -36,13 +43,14 @@ export function NightPractice() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
   // The exercise from the settings; a tap switches to the other one.
   const [kind, setKind] = useState<Exercise>("MILD");
-  const [missing, setMissing] = useState(false);
   const awake = useAwake();
   const mic = useRef<Mic | null>(null);
   const voice = useRef<Voice | null>(null);
   const hush = useRef<(() => void) | null>(null);
   const run = useRef<Run | null>(null);
   const gone = useRef(false);
+  /** Calls off the watch for silence while the dream is being told. */
+  const unwatch = useRef<(() => void) | null>(null);
   /** The dream told tonight, and when its last piece is stored on the device. */
   const dream = useRef({ id: "", order: 0, stored: Promise.resolve() as Promise<unknown> });
   const [level] = useState(() => () => mic.current?.level() ?? 0);
@@ -55,6 +63,7 @@ export function NightPractice() {
     gone.current = false;
     return () => {
       gone.current = true;
+      unwatch.current?.();
       hush.current?.();
       run.current?.stop();
       void mic.current?.close();
@@ -67,7 +76,8 @@ export function NightPractice() {
     const current = runExercise(
       EXERCISES[which],
       voice.current ?? openVoice("nacht", cachedSettings(), []),
-      (index) => setPhase({ name: "exercise", kind: which, index }),
+      (index) => setPhase({ name: "exercise", kind: which, index, silent: false }),
+      (index) => setPhase({ name: "exercise", kind: which, index, silent: true }),
     );
     run.current = current;
     void current.done.then(() => {
@@ -95,7 +105,6 @@ export function NightPractice() {
       ...EXERCISES.MILD.map((step) => step.clip),
       ...EXERCISES.SSILD.map((step) => step.clip),
     ]);
-    void voice.current.missing().then((some) => !gone.current && setMissing(some));
 
     mic.current = new Mic();
     try {
@@ -126,10 +135,17 @@ export function NightPractice() {
       );
     });
     setPhase({ name: "listening" });
+    // Nobody has to open their eyes: once the telling is followed by silence, the
+    // exercise begins. What the watch did not hear is still listened to afterwards.
+    unwatch.current = whenQuiet(() => mic.current?.level() ?? 0, TELLING, () => void told(false));
   }
 
   /** The dream is told, or there was none. Either way the exercise follows at once. */
   async function told(nothing: boolean) {
+    // A tap and the silence may both end the telling; only the first counts.
+    if (!unwatch.current) return;
+    unwatch.current();
+    unwatch.current = null;
     const current = dream.current;
     await mic.current?.stop();
     await mic.current?.close();
@@ -185,7 +201,9 @@ export function NightPractice() {
             <Logo size="min(36vw, 9rem)" className={styles.dimLogo} />
           </Ear>
           <p className="dim small">
-            {listening ? "Erzähl leise. Tippe, wenn du fertig bist." : "Tippe, um gleich zu erzählen."}
+            {listening
+              ? "Erzähl leise. Wenn du nichts mehr sagst, beginnt die Übung von selbst."
+              : "Tippe, um gleich zu erzählen."}
           </p>
         </button>
         {listening && (
@@ -208,11 +226,8 @@ export function NightPractice() {
             {clip(step.clip).text}
           </p>
           <p className="dim small">Lass die Augen zu. Die Übung endet von selbst.</p>
-          {missing && (
-            <p className="dim small">
-              Für deine Stimme fehlen noch Audiotexte, deshalb bleibt manches stumm. Du erzeugst sie im
-              Admin-Bereich.
-            </p>
+          {phase.silent && (
+            <p className="dim small">Der Ton ist gerade nicht zu hören. Tippe einmal auf den Bildschirm.</p>
           )}
         </div>
         <div className={stage.bar}>

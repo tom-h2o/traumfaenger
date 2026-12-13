@@ -5,14 +5,15 @@ import { Ear } from "@/components/Ear";
 import { Logo } from "@/components/Logo";
 import stage from "@/components/Stage.module.css";
 import { ApiError, goToSignIn, postJson } from "@/lib/client/api";
-import { audioMode, unlockAudio } from "@/lib/client/audio";
+import { audioMode, chime, unlockAudio } from "@/lib/client/audio";
 import { useAwake } from "@/lib/client/awake";
 import { transcribeAll } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
 import { recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings } from "@/lib/client/settings";
-import { openVoice, runExercise, type Run, type Voice } from "@/lib/client/voice";
-import { clip, EXERCISES } from "@/lib/clips";
+import { whenQuiet } from "@/lib/client/quiet";
+import { openVoice, runExercise, wait, type Run, type Voice } from "@/lib/client/voice";
+import { clip, EXERCISES, readingSeconds } from "@/lib/clips";
 import { nightDate } from "@/lib/dream";
 
 /** The two things the evening asks about. */
@@ -31,8 +32,15 @@ const QUESTIONS: Record<Topic, { clip: string; title: string; hint: string }> = 
   },
 };
 
-/** `alarm` is the time to set the alarm for a night practice. */
-type Plan = { intention: string; signs: string[]; saved: boolean; alarm: string };
+type Plan = { intention: string; signs: string[]; saved: boolean };
+
+/**
+ * When an answer counts as finished without a tap: a few seconds of silence
+ * after speaking. Whoever says nothing at all is not kept waiting for long.
+ */
+const ANSWER = { quiet: 4, unheard: 25, limit: 120 };
+/** Seconds between the last word about the night and the exercise. */
+const BEFORE_EXERCISE = 3;
 
 type Phase =
   | { name: "intro" }
@@ -40,7 +48,8 @@ type Phase =
   | { name: "listening"; topic: Topic }
   | { name: "thinking" }
   | { name: "plan"; plan: Plan }
-  | { name: "exercise"; index: number }
+  /** `silent`: the voice is on, but this line could not be played. */
+  | { name: "exercise"; index: number; silent: boolean }
   | { name: "end"; plan: Plan }
   | { name: "blocked"; message: string };
 
@@ -68,12 +77,20 @@ export function Evening() {
   const gone = useRef(false);
   /** Set once the exercise has begun, so the plan is not read on over it. */
   const moved = useRef(false);
+  /** The question being answered, and what calls off the watch for silence. */
+  const open = useRef<{ topic: Topic; unwatch: () => void } | null>(null);
+  /** The time to set the alarm for a night practice; known only on the device. */
+  const [alarm, setAlarm] = useState("");
+  // The page shell holds no time of day, so it is worked out after loading.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => setAlarm(alarmTime()), []);
   const [level] = useState(() => () => mic.current?.level() ?? 0);
 
   useEffect(() => {
     gone.current = false;
     return () => {
       gone.current = true;
+      open.current?.unwatch();
       hush.current?.();
       run.current?.stop();
       void mic.current?.close();
@@ -87,9 +104,17 @@ export function Evening() {
     hush.current = null;
   }
 
+  /** Speaks a line; without a voice it stays on screen for as long as reading it takes. */
+  async function tell(line: string) {
+    const playback = (await voice.current?.text(line)) ?? null;
+    if (gone.current || moved.current) return playback?.stop();
+    await say(playback ?? wait(readingSeconds(line)));
+  }
+
   async function ask(topic: Topic): Promise<void> {
     setPhase({ name: "asking", topic });
-    await say((await voice.current?.clip(QUESTIONS[topic].clip)) ?? null);
+    const question = (await voice.current?.clip(QUESTIONS[topic].clip)) ?? null;
+    await say(question);
     if (gone.current) return;
     try {
       await mic.current?.start();
@@ -97,7 +122,15 @@ export function Evening() {
       // Without a microphone the evening goes on without this answer.
       return topic === "tag" ? ask("wunsch") : finish("");
     }
+    // With closed eyes, the voice falling silent is the cue to answer. Without a voice a tone is.
+    if (!question) chime("listen");
     setPhase({ name: "listening", topic });
+    // Nobody has to tap: once the answer is followed by silence, the evening goes on.
+    // Unheard answers are still listened to; the microphone may just be too quiet to judge.
+    open.current = {
+      topic,
+      unwatch: whenQuiet(() => mic.current?.level() ?? 0, ANSWER, () => void answer(topic, false)),
+    };
   }
 
   async function begin() {
@@ -126,6 +159,10 @@ export function Evening() {
 
   /** The person has finished answering, or skipped the question. */
   async function answer(topic: Topic, skip: boolean) {
+    // A tap and the silence may both end the same answer; only the first counts.
+    if (open.current?.topic !== topic) return;
+    open.current.unwatch();
+    open.current = null;
     const pieces = (await mic.current?.stop()) ?? [];
     const text = skip ? Promise.resolve("") : transcribeAll(pieces, "satz").catch(() => "");
     if (topic === "tag") {
@@ -143,7 +180,7 @@ export function Evening() {
     await mic.current?.close();
     audioMode("speaker");
 
-    let plan: Plan = { intention: "", signs: [], saved: false, alarm: alarmTime() };
+    let plan: Plan = { intention: "", signs: [], saved: false };
     try {
       const result = await postJson<{ intention: string; signs: string[] }>("/api/evening", {
         date: nightDate(),
@@ -157,18 +194,42 @@ export function Evening() {
     if (gone.current) return;
     setPhase({ name: "plan", plan });
 
-    if (plan.intention && !moved.current) await say((await voice.current?.text(`Dein Satz für heute Nacht: ${plan.intention}`)) ?? null);
-    if (gone.current || moved.current || plan.signs.length === 0) return;
-    await say(
-      (await voice.current?.text(`Achte heute Nacht auf deine Traumzeichen: ${listed(plan.signs)}.`)) ?? null,
-    );
+    const lines = [
+      plan.intention && `Dein Satz für heute Nacht: ${plan.intention}`,
+      plan.signs.length > 0 && `Achte heute Nacht auf deine Traumzeichen: ${listed(plan.signs)}.`,
+    ].filter((line): line is string => Boolean(line));
+    for (const line of lines) {
+      if (gone.current || moved.current) return;
+      await tell(line);
+    }
+    // The exercise follows by itself, so the eyes can stay closed.
+    if (gone.current || moved.current) return;
+    await say(wait(lines.length > 0 ? BEFORE_EXERCISE : 6));
+    if (document.visibilityState === "hidden") {
+      // The app is in the background, where nothing can be heard: wait for the return.
+      await new Promise<void>((resolve) => {
+        const onShow = () => {
+          if (document.visibilityState !== "visible") return;
+          document.removeEventListener("visibilitychange", onShow);
+          resolve();
+        };
+        document.addEventListener("visibilitychange", onShow);
+      });
+    }
+    if (gone.current || moved.current) return;
+    exercise(plan);
   }
 
   function exercise(plan: Plan) {
     moved.current = true;
     hush.current?.();
-    const current = runExercise(EXERCISES.abend, voice.current ?? openVoice("abend", cachedSettings(), []), (index) =>
-      setPhase({ name: "exercise", index }),
+    // After a tap this also wakes the sound, should the system have paused it.
+    unlockAudio("speaker");
+    const current = runExercise(
+      EXERCISES.abend,
+      voice.current ?? openVoice("abend", cachedSettings(), []),
+      (index) => setPhase({ name: "exercise", index, silent: false }),
+      (index) => setPhase({ name: "exercise", index, silent: true }),
     );
     run.current = current;
     void current.done.then(() => {
@@ -187,8 +248,17 @@ export function Evening() {
           <h1>Guten Abend</h1>
           <p className="dim">
             Ein paar Minuten für die Nacht: ein Satz zum Tag, dein Wunschtraum, deine Traumzeichen
-            und eine kurze Übung. Du antwortest per Stimme und tippst, wenn du fertig bist.
+            und eine kurze Übung. Nach dem Start kannst du die Augen schließen: Du antwortest per
+            Stimme, und wenn du nichts mehr sagst, geht es von selbst weiter.
           </p>
+          {alarm && (
+            <p className={stage.note}>
+              <span className="dim small">Nachtübung geplant?</span>
+              <br />
+              Stell vorher den Wecker auf {alarm} Uhr, nach etwa fünf Stunden Schlaf. Ein- bis zweimal
+              pro Woche genügt.
+            </p>
+          )}
         </div>
         <button className={stage.ring} onClick={begin}>
           <Logo size="min(50vw, 12rem)" />
@@ -221,7 +291,7 @@ export function Evening() {
             {listening ? (
               <>
                 <span className={stage.live}>Ich höre zu</span>
-                {QUESTIONS[topic].hint} Tippe, wenn du fertig bist.
+                {QUESTIONS[topic].hint} Es geht von selbst weiter, wenn du nichts mehr sagst.
               </>
             ) : (
               "Tippe, um gleich zu antworten."
@@ -272,12 +342,7 @@ export function Evening() {
               {listed(plan.signs)}
             </p>
           )}
-          <p className={stage.note}>
-            <span className="dim small">Nachtübung geplant?</span>
-            <br />
-            Stell jetzt den Wecker auf {plan.alarm} Uhr, nach etwa fünf Stunden Schlaf. Ein- bis zweimal
-            pro Woche genügt.
-          </p>
+          <p className="dim small">Die Übung beginnt gleich von selbst.</p>
           {!plan.saved && (
             <p className="dim small" role="status">
               Gerade gibt es keine Verbindung. Heute Abend wurde nichts gespeichert, die Übung geht trotzdem.
@@ -286,7 +351,7 @@ export function Evening() {
         </div>
         <div className="stack" style={{ alignItems: "center" }}>
           <button className="btn btn-primary" onClick={() => exercise(plan)}>
-            Weiter zur Übung
+            Gleich zur Übung
           </button>
           <a href="/" className="btn btn-quiet">
             Ohne Übung schließen
@@ -305,7 +370,11 @@ export function Evening() {
             {clip(step.clip).text}
           </p>
           <Logo size="min(30vw, 7rem)" />
-          <p className="dim small">Schließ die Augen. Ein Tipp geht weiter.</p>
+          <p className="dim small">
+            {phase.silent
+              ? "Der Ton ist gerade nicht zu hören. Tippe einmal auf den Bildschirm."
+              : "Schließ die Augen. Es geht von selbst weiter."}
+          </p>
         </button>
       </main>
     );

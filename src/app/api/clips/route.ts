@@ -1,27 +1,35 @@
 import { z } from "zod";
 import { CLIPS } from "@/lib/clips";
 import { api, HttpError, json } from "@/lib/server/api";
-import { clipOverview, generateClip, NoVoiceError, readClip } from "@/lib/server/speech";
+import { clipAudio, clipOverview, generateClip, NoVoiceError } from "@/lib/server/speech";
 import { parseBody } from "@/lib/server/validate";
 
 const known = (id: string | null): id is string => CLIPS.some((clip) => clip.id === id);
 
 /**
  * Without `id`: the list of fixed texts and whether each exists for the chosen
- * voice. With `id`: the stored audio of that text.
+ * voice. With `id`: the audio of that text, generated first if need be.
  */
 export const GET = api(async ({ request }) => {
   const params = new URL(request.url).searchParams;
   const id = params.get("id");
   if (id === null) return json(await clipOverview());
   if (!known(id)) throw new HttpError(404, "Diesen Audiotext gibt es nicht.");
-  const speech = await readClip(id);
-  if (!speech) throw new HttpError(404, "Für die gewählte Stimme fehlt dieser Audiotext noch.");
+  let speech: Awaited<ReturnType<typeof clipAudio>>;
+  try {
+    speech = await clipAudio(id);
+  } catch (error) {
+    if (error instanceof NoVoiceError) throw new HttpError(503, "Es ist keine Sprachausgabe eingerichtet.");
+    throw error;
+  }
   return new Response(speech.audio, {
     headers: {
       "Content-Type": speech.type,
-      // A new file gets a new address (`v`), so one address never changes its content.
-      "Cache-Control": params.has("v") ? "private, max-age=31536000, immutable" : "no-store",
+      // Tells the app under which version to keep its copy.
+      "X-Clip-Version": speech.version,
+      // An address that names the version never changes its content.
+      "Cache-Control":
+        params.get("v") === speech.version ? "private, max-age=31536000, immutable" : "no-store",
     },
   });
 });

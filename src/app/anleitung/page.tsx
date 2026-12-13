@@ -48,13 +48,14 @@ const MODES: Mode[] = [
     path: "/abend",
     steps: [
       "Tippe auf „Beginnen“.",
-      "Erste Frage: Was hat dich heute beschäftigt? Ein Satz genügt. Tippe, wenn du fertig bist, oder auf „Überspringen“.",
+      "Danach kannst du die Augen schließen. Erste Frage: Was hat dich heute beschäftigt? Ein Satz genügt. Wenn du ein paar Sekunden nichts mehr sagst, geht es von selbst weiter.",
       "Zweite Frage: Wovon möchtest du heute Nacht träumen?",
       "Die App macht daraus deinen Satz für die Nacht, zum Beispiel „Heute Nacht fliege ich über das Meer“, und nennt deine häufigsten Traumzeichen.",
-      "„Weiter zur Übung“ startet eine kurze geführte Übung zum Einschlafen. Ein Tipp springt zur nächsten Zeile. Danach legst du das Handy weg.",
+      "Gleich darauf beginnt von selbst eine kurze geführte Übung zum Einschlafen. Zwischen den Sätzen lässt die App dir Zeit. Danach legst du das Handy weg.",
     ],
     notes: [
-      "Planst du eine Nachtübung, nennt dir der Abendmodus die Weckzeit, etwa fünf Stunden später. Den Wecker stellst du selbst in der Uhr-App, das kann die App nicht.",
+      "Planst du eine Nachtübung, nennt dir der Abendmodus vor dem Start die Weckzeit, etwa fünf Stunden später. Den Wecker stellst du selbst in der Uhr-App, das kann die App nicht.",
+      "Tippen musst du nach dem Start nicht mehr. Ein Tipp geht aber jederzeit sofort weiter, und „Überspringen“ lässt eine Frage aus.",
       "Der Tagesrückblick hilft am Morgen: Die App schlägt vor, womit ein Traum zusammenhängen könnte.",
     ],
   },
@@ -86,7 +87,7 @@ const MODES: Mode[] = [
     path: "/nacht",
     steps: [
       "Tippe irgendwo, um zu beginnen. Der Bildschirm bleibt fast schwarz.",
-      "Die App fragt, an welchen Traum du dich gerade erinnerst. Erzähl leise und tippe, oder wähle „Kein Traum“.",
+      "Die App fragt, an welchen Traum du dich gerade erinnerst. Erzähl leise. Wenn du eine Weile nichts mehr sagst, geht es von selbst weiter; ein Tipp oder „Kein Traum“ geht sofort weiter.",
       "Dann beginnt die Übung. Lass die Augen zu und hör nur zu. Die Stimme wird von Satz zu Satz leiser.",
       "Die Übung endet von selbst mit „Schlaf weiter“. Du musst nichts mehr tun.",
     ],
@@ -186,6 +187,8 @@ export default function Page() {
           <List
             items={[
               "Tippen heißt „fertig“. Solange die App zuhört, kannst du irgendwo auf den Bildschirm tippen, auch mit geschlossenen Augen.",
+              "Abends und in der Nachtübung musst du nicht tippen: Die App merkt, wenn du nichts mehr sagst, und macht von selbst weiter.",
+              "Bleibt die Stimme einmal stumm, tippe einmal auf den Bildschirm. Das iPhone hält den Ton manchmal an, etwa nach einem Anruf, und ein Tipp weckt ihn wieder.",
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
               "Leuchtet der Traumfänger im Takt deiner Stimme, hört die App zu.",
               "Der Bildschirm bleibt an, solange ein Modus läuft. Die Lautstärke stellst du am Gerät ein; abends und nachts spricht die App von sich aus leiser.",
@@ -249,7 +252,7 @@ export default function Page() {
               "Stimme: Wähle eine Stimme und hör sie dir vorher an.",
               "Sprachausgabe: an oder aus, getrennt für Morgen, Abend und Nacht, jeweils mit eigenem Tempo. Ist sie aus, zeigt die App die Texte nur an.",
               "Morgenansage, Standardübung für die Nacht und Traumbilder lassen sich ebenfalls ein- und ausschalten.",
-              "Im Admin-Bereich erzeugst du die festen Audiotexte, also Ansagen und Übungen. Das ist einmal nötig, nachdem du eine Stimme gewählt hast, und noch einmal, wenn du Stimme oder Tempo änderst.",
+              "Die festen Audiotexte, also Ansagen und Übungen, erzeugt die App von selbst für deine Stimme und merkt sie sich auf dem Handy. Im Admin-Bereich kannst du sie vorab erzeugen und anhören.",
               "Dort findest du auch den Verbrauch des Monats, deine Passkeys, einen neuen Wiederherstellungscode und den Export aller Daten als Datei.",
             ]}
           />
