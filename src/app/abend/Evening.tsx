@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Ear } from "@/components/Ear";
+import { Later, Leave } from "@/components/Leave";
 import { Logo } from "@/components/Logo";
 import stage from "@/components/Stage.module.css";
 import { ApiError, goToSignIn, postJson } from "@/lib/client/api";
@@ -49,7 +50,7 @@ type Phase =
   | { name: "thinking" }
   | { name: "plan"; plan: Plan }
   /** `silent`: the voice is on, but this line could not be played. */
-  | { name: "exercise"; index: number; silent: boolean }
+  | { name: "exercise"; plan: Plan; index: number; silent: boolean }
   | { name: "end"; plan: Plan }
   | { name: "blocked"; message: string };
 
@@ -194,11 +195,11 @@ export function Evening() {
 
     let plan: Plan = { intention: "", signs: [], saved: false };
     try {
-      const result = await postJson<{ intention: string; signs: string[] }>("/api/evening", {
-        date: nightDate(),
-        dayNote: await dayNote.current,
-        wish,
-      });
+      const result = await postJson<{ intention: string; signs: string[] }>(
+        "/api/evening",
+        { date: nightDate(), dayNote: await dayNote.current, wish },
+        { slow: true },
+      );
       plan = { ...plan, ...result, saved: true };
     } catch (error) {
       if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
@@ -232,6 +233,23 @@ export function Evening() {
     exercise(plan);
   }
 
+  /** Leaving in the middle: the microphone closes, and nothing more is said. */
+  async function leave() {
+    gone.current = true;
+    open.current?.unwatch();
+    open.current = null;
+    hush.current?.();
+    await mic.current?.close();
+  }
+
+  /** The exercise ends early; the night begins all the same. */
+  function endExercise(plan: Plan) {
+    run.current?.stop();
+    run.current = null;
+    awake.off();
+    setPhase({ name: "end", plan });
+  }
+
   function exercise(plan: Plan) {
     moved.current = true;
     hush.current?.();
@@ -240,8 +258,8 @@ export function Evening() {
     const current = runExercise(
       EXERCISES.abend,
       voice.current ?? openVoice("abend", cachedSettings(), []),
-      (index) => setPhase({ name: "exercise", index, silent: false }),
-      (index) => setPhase({ name: "exercise", index, silent: true }),
+      (index) => setPhase({ name: "exercise", plan, index, silent: false }),
+      (index) => setPhase({ name: "exercise", plan, index, silent: true }),
     );
     run.current = current;
     void current.done.then(() => {
@@ -317,6 +335,7 @@ export function Evening() {
             </button>
           </div>
         )}
+        <Leave before={leave} />
       </main>
     );
   }
@@ -329,7 +348,13 @@ export function Evening() {
           <p className="dim" role="status">
             Einen Moment …
           </p>
+          <Later seconds={12}>
+            <p className={`dim small fade-in ${stage.patience}`} role="status">
+              Das dauert länger als sonst.
+            </p>
+          </Later>
         </div>
+        <Leave before={leave} />
       </main>
     );
   }
@@ -388,6 +413,7 @@ export function Evening() {
               : "Schließ die Augen. Es geht von selbst weiter."}
           </p>
         </button>
+        <Leave to={() => endExercise(phase.plan)} />
       </main>
     );
   }

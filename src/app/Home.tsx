@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { BackAsleep } from "@/components/BackAsleep";
-import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { keepClipsReady } from "@/lib/client/audio";
 import { fetchAuthStatus } from "@/lib/client/auth";
 import { uploadWaiting } from "@/lib/client/dreams";
@@ -100,18 +100,38 @@ export function Home() {
     }
   }
 
+  /** Takes the note back: a tap half asleep is quickly a wrong one. */
+  async function takeBack() {
+    setNoDream("saving");
+    try {
+      await deleteJson(`/api/nights?date=${localDate()}&teil=erinnert`).catch((error) => {
+        // Nothing is noted any more: that is what was wanted.
+        if (!(error instanceof ApiError && error.status === 404)) throw error;
+      });
+      setNoDream("idle");
+    } catch (error) {
+      if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+      setNoDream("saved");
+    }
+  }
+
   const plan = byHour(now?.hour ?? 12);
   const morning = plan.likely === MORNING;
 
   const noDreamButton = (
     <>
-      <button
-        className={`btn glass ${styles.noDream}`}
-        onClick={rememberNoDream}
-        disabled={noDream === "saving" || noDream === "saved"}
-      >
-        {noDream === "saved" ? "Notiert: kein Traum erinnert" : "Kein Traum erinnert"}
-      </button>
+      {noDream === "saved" ? (
+        <p className={`small dim ${styles.noted}`} role="status">
+          Notiert: kein Traum erinnert
+          <button className={styles.undo} onClick={takeBack}>
+            Rückgängig
+          </button>
+        </p>
+      ) : (
+        <button className={`btn glass ${styles.noDream}`} onClick={rememberNoDream} disabled={noDream === "saving"}>
+          Kein Traum erinnert
+        </button>
+      )}
       {noDream === "failed" && (
         <p className="small error" role="alert">
           Das ging gerade nicht. Bitte später noch einmal tippen.

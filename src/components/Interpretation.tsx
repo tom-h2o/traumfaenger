@@ -14,7 +14,7 @@ export function Interpretation({ dream, onDream }: { dream: Dream; onDream: (dre
   async function ask() {
     setState("busy");
     try {
-      onDream((await postJson<{ dream: Dream }>("/api/dreams/interpret", { id: dream.id })).dream);
+      onDream((await postJson<{ dream: Dream }>("/api/dreams/interpret", { id: dream.id }, { slow: true })).dream);
       setState("idle");
     } catch {
       setState("failed");

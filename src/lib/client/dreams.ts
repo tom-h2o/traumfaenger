@@ -31,7 +31,7 @@ export async function saveDream(input: {
   followUps: FollowUp[];
   source?: "morgen" | "nacht";
 }): Promise<SavedDream> {
-  const saved = await postJson<SavedDream>("/api/dreams", input);
+  const saved = await postJson<SavedDream>("/api/dreams", input, { slow: true });
   await removeDream(input.id);
   return saved;
 }

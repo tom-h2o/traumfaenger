@@ -249,7 +249,8 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--ring) / 2 + 5.6rem);
+  /* A little air below the stop: a slip of the thumb should not note anything. */
+  top: calc(var(--ring) / 2 + 6.1rem);
   display: flex;
   flex-direction: column;
   align-items: center;

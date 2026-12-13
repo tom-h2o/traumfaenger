@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Ear } from "@/components/Ear";
+import { Leave } from "@/components/Leave";
 import { Logo } from "@/components/Logo";
 import stage from "@/components/Stage.module.css";
 import { postJson } from "@/lib/client/api";
@@ -9,7 +10,7 @@ import { audioMode, unlockAudio } from "@/lib/client/audio";
 import { useAwake } from "@/lib/client/awake";
 import { uploadOne } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
-import { enqueue, removeDream } from "@/lib/client/queue";
+import { enqueue } from "@/lib/client/queue";
 import { whenQuiet } from "@/lib/client/quiet";
 import { recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings } from "@/lib/client/settings";
@@ -149,11 +150,16 @@ export function NightPractice() {
     setPhase({ name: "listening" });
     // Nobody has to open their eyes: once the telling is followed by silence, the
     // exercise begins. What the watch did not hear is still listened to afterwards.
-    unwatch.current = whenQuiet(() => mic.current?.level() ?? 0, TELLING, () => void told(false));
+    unwatch.current = whenQuiet(() => mic.current?.level() ?? 0, TELLING, () => void told());
   }
 
-  /** The dream is told, or there was none. Either way the exercise follows at once. */
-  async function told(nothing: boolean) {
+  /**
+   * The dream is told, or there was none. Either way the exercise follows at
+   * once. Nothing is thrown away here, whichever way it ended: half asleep, a
+   * thumb finds the wrong button. A recording without words is dropped later,
+   * when it is listened to.
+   */
+  async function told() {
     // A tap and the silence may both end the telling; only the first counts.
     if (!unwatch.current) return;
     unwatch.current();
@@ -167,8 +173,18 @@ export function NightPractice() {
     // The entry is written while the exercise runs. If that fails, the
     // recording stays on the phone and is picked up at the next start.
     await current.stored;
-    if (nothing) await removeDream(current.id);
-    else void uploadOne(current.id).catch(() => undefined);
+    void uploadOne(current.id).catch(() => undefined);
+  }
+
+  /** Leaving in the middle: what was said so far is handed to the device first. */
+  async function leave() {
+    gone.current = true;
+    unwatch.current?.();
+    unwatch.current = null;
+    hush.current?.();
+    await mic.current?.stop();
+    await dream.current.stored;
+    await mic.current?.close();
   }
 
   function switchExercise() {
@@ -205,7 +221,7 @@ export function NightPractice() {
       <main className={`page center ${stage.screen}`} data-theme="nacht">
         <button
           className={stage.stage}
-          onClick={() => (listening ? told(false) : hush.current?.())}
+          onClick={() => (listening ? told() : hush.current?.())}
           aria-label={listening ? "Ich bin fertig" : "Gleich erzählen"}
         >
           <p className={`fade-in ${stage.line}`}>An welchen Traum erinnerst du dich gerade?</p>
@@ -220,11 +236,12 @@ export function NightPractice() {
         </button>
         {listening && (
           <div className={stage.bar}>
-            <button className="btn glass" onClick={() => told(true)}>
-              Kein Traum
+            <button className="btn glass" onClick={() => told()}>
+              Weiter zur Übung
             </button>
           </div>
         )}
+        <Leave before={leave} />
       </main>
     );
   }
@@ -246,10 +263,8 @@ export function NightPractice() {
           <button className="btn glass" onClick={switchExercise}>
             Zu {other(phase.kind)} wechseln
           </button>
-          <button className="btn btn-quiet" onClick={finish}>
-            Beenden
-          </button>
         </div>
+        <Leave to={finish} />
       </main>
     );
   }

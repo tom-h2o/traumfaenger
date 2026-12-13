@@ -130,3 +130,29 @@
 .result {
   justify-content: space-between;
 }
+
+/* The way out while a mode runs: top right, far from the resting thumb. */
+.leave {
+  position: fixed;
+  z-index: 2;
+  top: calc(env(safe-area-inset-top) + 0.75rem);
+  right: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  background: rgba(11, 14, 31, 0.35);
+  color: var(--text-dim);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.leave:active {
+  transform: scale(0.97);
+}
+
+/* A word of patience under a waiting line. */
+.patience {
+  max-width: 20rem;
+  text-wrap: balance;
+}

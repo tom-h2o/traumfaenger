@@ -54,7 +54,7 @@ export function DreamPicture({
     setBusy(true);
     setFailed(false);
     try {
-      onDream((await postJson<{ dream: Dream }>("/api/image", { id: dream.id })).dream);
+      onDream((await postJson<{ dream: Dream }>("/api/image", { id: dream.id }, { slow: true })).dream);
     } catch {
       setFailed(true);
     } finally {

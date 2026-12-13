@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Ear } from "@/components/Ear";
+import { Later, Leave } from "@/components/Leave";
 import { Logo } from "@/components/Logo";
 import stage from "@/components/Stage.module.css";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
@@ -189,7 +190,7 @@ export function WeekReview() {
 
     setPhase({ name: "thinking" });
     try {
-      const { week } = await postJson<{ week: Week }>("/api/week", { step: "beginnen", start: chosen.current });
+      const { week } = await postJson<{ week: Week }>("/api/week", { step: "beginnen", start: chosen.current }, { slow: true });
       if (gone.current) return;
       if (finished(week)) return close(week);
 
@@ -213,15 +214,22 @@ export function WeekReview() {
       const said = skip ? "" : await transcribeAll(pieces, "satz").catch(() => "");
       await mic.current?.close();
       audioMode("speaker");
-      const result = await postJson<{ week: Week }>("/api/week", {
-        step: "abschliessen",
-        start: chosen.current,
-        answer: said,
-      });
+      const result = await postJson<{ week: Week }>(
+        "/api/week",
+        { step: "abschliessen", start: chosen.current, answer: said },
+        { slow: true },
+      );
       await close(result.week);
     } catch (error) {
       fail(error);
     }
+  }
+
+  /** Leaving in the middle: the review stays open and can be taken up again. */
+  async function leave() {
+    gone.current = true;
+    hush.current?.();
+    await mic.current?.close();
   }
 
   async function close(week: Week) {
@@ -265,6 +273,7 @@ export function WeekReview() {
             </button>
           </div>
         )}
+        <Leave before={leave} />
       </main>
     );
   }
@@ -277,7 +286,13 @@ export function WeekReview() {
           <p className="dim" role="status">
             Ich sehe mir deine Woche an …
           </p>
+          <Later seconds={20}>
+            <p className={`dim small fade-in ${stage.patience}`} role="status">
+              Das dauert länger als sonst.
+            </p>
+          </Later>
         </div>
+        <Leave before={leave} />
       </main>
     );
   }

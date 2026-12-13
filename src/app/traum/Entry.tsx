@@ -32,7 +32,7 @@ export function Entry() {
   async function write(id: string) {
     setWriting("busy");
     try {
-      show((await postJson<{ dream: Dream }>("/api/dreams/complete", { id })).dream);
+      show((await postJson<{ dream: Dream }>("/api/dreams/complete", { id }, { slow: true })).dream);
       setWriting("");
     } catch {
       setWriting("failed");

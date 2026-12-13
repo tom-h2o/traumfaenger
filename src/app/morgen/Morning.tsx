@@ -6,6 +6,7 @@ import { DreamCard } from "@/components/DreamCard";
 import { DreamPicture } from "@/components/DreamPicture";
 import { Ear } from "@/components/Ear";
 import { Interpretation } from "@/components/Interpretation";
+import { Later, Leave } from "@/components/Leave";
 import { Logo } from "@/components/Logo";
 import stage from "@/components/Stage.module.css";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
@@ -187,6 +188,24 @@ export function Morning() {
     awake.off();
     // With the microphone closed, iOS would mute the closing tone again.
     audioMode("speaker");
+  }
+
+  /**
+   * Leaving in the middle: what is being recorded is handed to the device
+   * first, so it becomes an entry the next time the start page opens.
+   */
+  async function leave() {
+    const current = session.current;
+    if (!current) return;
+    // A check of the words that is under way steps back.
+    current.turn++;
+    current.busy = true;
+    current.hush?.();
+    current.unwatch?.();
+    current.unwatch = null;
+    await current.recorder.stop().catch(() => undefined);
+    await current.stored.catch(() => undefined);
+    await end(current);
   }
 
   async function fail(current: Session, error: unknown) {
@@ -520,6 +539,7 @@ export function Morning() {
             Fertig
           </button>
         </div>
+        <Leave before={leave} />
       </main>
     );
   }
@@ -543,6 +563,7 @@ export function Morning() {
           <Logo size={briefing ? "min(36vw, 9rem)" : "min(52vw, 13rem)"} />
           <p className="dim">{briefing ? "Tippe, um gleich zu erzählen." : "Tippe, um gleich zu antworten."}</p>
         </button>
+        <Leave before={leave} />
       </main>
     );
   }
@@ -555,7 +576,14 @@ export function Morning() {
           <p className="dim" role="status">
             {phase.name === "thinking" ? "Einen Moment …" : "Ich schreibe deinen Eintrag …"}
           </p>
+          <Later seconds={12}>
+            <p className={`dim small fade-in ${stage.patience}`} role="status">
+              Das dauert länger als sonst. Deine Aufnahme ist sicher: Wenn du jetzt beendest, wird sie
+              später von selbst zum Eintrag.
+            </p>
+          </Later>
         </div>
+        <Leave before={leave} />
       </main>
     );
   }

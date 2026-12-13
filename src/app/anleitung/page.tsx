@@ -36,7 +36,7 @@ const MODES: Mode[] = [
       "Hast du nachts etwas geflüstert oder abends einen Vorsatz gefasst, steht beides auf dem ersten Bildschirm, und die Rückfragen gehen darauf ein.",
       "„Deutung anfragen“ schreibt eine Deutung zum Traum. Sie ist eine Spekulation und bleibt vom Eintrag getrennt.",
       "Wechselst du mitten in der Aufnahme die App, pausiert sie. Ein Tipp setzt sie fort.",
-      "Kein Traum da? Tippe auf der Startseite unter „Traum erzählen“ auf „Kein Traum erinnert“. So stimmt die Erinnerungsquote.",
+      "Kein Traum da? Tippe auf der Startseite unter „Traum erzählen“ auf „Kein Traum erinnert“. So stimmt die Erinnerungsquote. Vertippt? „Rückgängig“ daneben nimmt es zurück.",
     ],
   },
   {
@@ -88,7 +88,7 @@ const MODES: Mode[] = [
     path: "/nacht",
     steps: [
       "Tippe irgendwo, um zu beginnen. Der Bildschirm bleibt fast schwarz.",
-      "Die App fragt, an welchen Traum du dich gerade erinnerst. Erzähl leise. Wenn du eine Weile nichts mehr sagst, geht es von selbst weiter; ein Tipp oder „Kein Traum“ geht sofort weiter.",
+      "Die App fragt, an welchen Traum du dich gerade erinnerst. Erzähl leise. Wenn du eine Weile nichts mehr sagst, geht es von selbst weiter; ein Tipp oder „Weiter zur Übung“ geht sofort weiter. Was du gesagt hast, bleibt in jedem Fall erhalten.",
       "Dann beginnt die Übung. Lass die Augen zu und hör nur zu. Die Stimme wird von Satz zu Satz leiser.",
       "Die Übung endet von selbst mit „Schlaf weiter“. Du musst nichts mehr tun.",
     ],
@@ -194,6 +194,7 @@ export default function Page() {
               "Im Flüstermodus und im Wochenrückblick tippst du weiterhin, wenn du fertig bist.",
               "Bleibt die Stimme einmal stumm, tippe einmal auf den Bildschirm. Das iPhone hält den Ton manchmal an, etwa nach einem Anruf, und ein Tipp weckt ihn wieder.",
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
+              "Oben rechts steht in jedem laufenden Modus „Beenden“. Damit hörst du mittendrin auf. Was du bis dahin erzählt hast, geht nicht verloren: Es wird beim nächsten Öffnen der Startseite zum Eintrag.",
               "Leuchtet der Traumfänger im Takt deiner Stimme, hört die App zu.",
               "Der Bildschirm bleibt an, solange ein Modus läuft. Die Lautstärke stellst du am Gerät ein; abends und nachts spricht die App von sich aus leiser.",
               "Das iPhone fragt, ob die App das Mikrofon nutzen darf. Ohne diese Erlaubnis geht es nicht.",

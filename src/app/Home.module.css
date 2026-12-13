@@ -38,3 +38,21 @@
   font-size: 0.95rem;
   color: var(--text-dim);
 }
+
+/* What was noted, with the way to take it back right beside it. */
+.noted {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+}
+
+.undo {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  background: none;
+  color: var(--amber);
+  font: inherit;
+  cursor: pointer;
+}
