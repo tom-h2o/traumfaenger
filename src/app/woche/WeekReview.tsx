@@ -11,7 +11,8 @@ import { transcribeAll } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
 import { recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings } from "@/lib/client/settings";
-import { openVoice, type Voice } from "@/lib/client/voice";
+import { openVoice, wait, type Voice } from "@/lib/client/voice";
+import { readingSeconds } from "@/lib/clips";
 import { formatDate, localDate, shiftDate, weekStart, type Week } from "@/lib/dream";
 
 type Phase =
@@ -109,6 +110,7 @@ export function WeekReview() {
   /** The week in question. Known only in the browser: the page shell holds no dates. */
   const chosen = useRef("");
   const awake = useAwake();
+  const starting = useRef(false);
   const mic = useRef<Mic | null>(null);
   const voice = useRef<Voice | null>(null);
   const hush = useRef<(() => void) | null>(null);
@@ -146,8 +148,9 @@ export function WeekReview() {
     let skipped = false;
     for (const part of sentences(text)) {
       if (gone.current || skipped) return;
-      const playback = await voice.current?.text(part);
-      if (!playback) return;
+      // Without a voice the text stays on screen for as long as reading it takes.
+      const playback = (await voice.current?.text(part)) ?? wait(readingSeconds(part));
+      if (gone.current) return playback.stop();
       hush.current = () => ((skipped = true), playback.stop());
       await playback.done;
       hush.current = null;
@@ -164,7 +167,18 @@ export function WeekReview() {
     });
   }
 
+  /** A second tap while everything is being set up must not start a second time. */
   async function begin() {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      await start();
+    } finally {
+      starting.current = false;
+    }
+  }
+
+  async function start() {
     // First thing in the tap, before anything waits: iOS allows sound only then.
     unlockAudio("conversation");
     awake.on();

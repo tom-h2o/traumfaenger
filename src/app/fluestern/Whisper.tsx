@@ -7,11 +7,19 @@ import { useAwake } from "@/lib/client/awake";
 import { uploadOne } from "@/lib/client/dreams";
 import { Mic } from "@/lib/client/mic";
 import { enqueue } from "@/lib/client/queue";
+import { whenQuiet } from "@/lib/client/quiet";
 import { recordingSupported } from "@/lib/client/recorder";
 import { nightDate } from "@/lib/dream";
 import styles from "../nacht/Night.module.css";
 
 type Phase = "ready" | "recording" | "saved" | "blocked";
+
+/**
+ * Whoever falls asleep before tapping must not be recorded all night. In
+ * seconds: half a minute after the last whisper, two minutes when none was
+ * noticed (opened without a tap, the app cannot measure), five at most.
+ */
+const NOTE = { quiet: 30, unheard: 120, limit: 300 };
 
 /**
  * For waking in the middle of the night: one tap, a few whispered words, and
@@ -24,6 +32,7 @@ export function Whisper() {
   const mic = useRef<Mic | null>(null);
   const note = useRef({ id: "", order: 0, stored: Promise.resolve() as Promise<unknown> });
   const dot = useRef<HTMLSpanElement>(null);
+  const unwatch = useRef<(() => void) | null>(null);
 
   async function start(fromTap: boolean) {
     if (mic.current) return;
@@ -49,12 +58,15 @@ export function Whisper() {
     }
     awake.on();
     setPhase("recording");
+    unwatch.current = whenQuiet(() => mic.current?.level() ?? 0, NOTE, () => void stop());
   }
 
   async function stop() {
     const opened = mic.current;
     if (!opened) return;
     mic.current = null;
+    unwatch.current?.();
+    unwatch.current = null;
     const current = note.current;
     await opened.stop();
     await opened.close();
@@ -77,7 +89,10 @@ export function Whisper() {
   }, []);
 
   useEffect(() => {
-    return () => void mic.current?.close();
+    return () => {
+      unwatch.current?.();
+      void mic.current?.close();
+    };
   }, []);
 
   // The dot follows the whisper.

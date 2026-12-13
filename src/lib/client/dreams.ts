@@ -1,5 +1,5 @@
 import type { Dream, FollowUp } from "@/lib/dream";
-import { postAudio, postJson } from "./api";
+import { ApiError, postAudio, postJson } from "./api";
 import { queued, removeDream, type QueuedRecording, type RecordingSource } from "./queue";
 
 /** What a recording holds, so the speech recognition knows what to expect. */
@@ -50,6 +50,8 @@ function groupByDream(recordings: QueuedRecording[]): QueuedRecording[][] {
   return [...groups.values()];
 }
 
+const NOTE_LENGTH = 2000;
+
 /** Turns the waiting recordings of one dream or night note into its entry. */
 async function upload(group: QueuedRecording[]): Promise<boolean> {
   const { dreamId, date } = group[0];
@@ -57,7 +59,8 @@ async function upload(group: QueuedRecording[]): Promise<boolean> {
 
   if (source === "fluestern") {
     const text = await transcribeAll(group.map((recording) => recording.audio), "fluestern");
-    if (text) await saveNightNote({ id: dreamId, date, text });
+    // A note holds a few words. What is longer is cut, or it would be refused for good.
+    if (text) await saveNightNote({ id: dreamId, date, text: text.slice(0, NOTE_LENGTH) });
     else await removeDream(dreamId);
     return Boolean(text);
   }
@@ -85,12 +88,23 @@ async function upload(group: QueuedRecording[]): Promise<boolean> {
  * Uploads what still waits on this device, for example after a night without
  * a connection. No further questions are asked; entries are written from what
  * was recorded. Returns how many were saved.
+ *
+ * A recording that fails does not hold back the others: each is tried, and the
+ * first failure is thrown at the end. Without a connection or a sign-in none
+ * of them can work, so the rest is left for later.
  */
 export async function uploadWaiting(): Promise<number> {
   let saved = 0;
+  let failure: unknown = null;
   for (const group of groupByDream(await queued())) {
-    if (await upload(group)) saved += 1;
+    try {
+      if (await upload(group)) saved += 1;
+    } catch (error) {
+      if (error instanceof ApiError && (error.offline || error.unauthenticated)) throw error;
+      failure ??= error;
+    }
   }
+  if (failure) throw failure;
   return saved;
 }
 

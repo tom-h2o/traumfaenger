@@ -170,6 +170,14 @@ const fingerprint = (entry: Clip, settings: Settings) =>
     .digest("hex")
     .slice(0, 16);
 
+/**
+ * What a device keeps its copy under. Unlike the fingerprint it changes with
+ * the voice as well: the files of two voices lie in two folders on the server,
+ * but a device holds one copy of each text.
+ */
+const versionFor = (voice: string, hash: string) =>
+  createHash("sha256").update(`${voice}|${hash}`).digest("hex").slice(0, 16);
+
 export type ClipStatus = "fehlt" | "erzeugt" | "veraltet";
 export type ClipInfo = Clip & {
   status: ClipStatus;
@@ -188,14 +196,16 @@ export async function clipOverview(): Promise<ClipOverview> {
   const settings = await loadSettings();
   const manifest = settings.voiceId ? ((await readJson<Manifest>(MANIFEST)) ?? {}) : {};
   const stored = manifest[settings.voiceId] ?? {};
+  // The voice that will speak, so that the list and the audio name the same version.
+  const voice = await resolveVoice(settings).catch(() => settings.voiceId);
   return {
     voiceChosen: Boolean(settings.voiceId),
     voiceName: settings.voiceName,
     clips: CLIPS.map((entry) => {
       const file = stored[entry.id];
-      const version = fingerprint(entry, settings);
-      const status: ClipStatus = !file ? "fehlt" : file.hash === version ? "erzeugt" : "veraltet";
-      return { ...entry, status, version };
+      const hash = fingerprint(entry, settings);
+      const status: ClipStatus = !file ? "fehlt" : file.hash === hash ? "erzeugt" : "veraltet";
+      return { ...entry, status, version: versionFor(voice, hash) };
     }),
   };
 }
@@ -255,18 +265,19 @@ export async function clipAudio(id: string): Promise<Speech & { version: string 
   const entry = clip(id);
   const settings = await loadSettings();
   const voice = await resolveVoice(settings);
-  const version = fingerprint(entry, settings);
+  const hash = fingerprint(entry, settings);
+  const version = versionFor(voice, hash);
 
-  const stored = await readFileBytes(fileName(voice, id, version));
+  const stored = await readFileBytes(fileName(voice, id, hash));
   if (stored) return { audio: stored.data, type: stored.type, version };
 
   // Generated in the admin area before file names carried the fingerprint.
   const listed = ((await readJson<Manifest>(MANIFEST)) ?? {})[voice]?.[id];
-  if (listed?.hash === version && !listed.file) {
+  if (listed?.hash === hash && !listed.file) {
     const old = await readFileBytes(oldFileName(voice, id, listed.type));
     if (old) {
       // Put where it is found at once from now on. If that fails, this way still works.
-      await writeFileBytes(fileName(voice, id, version), old.data, old.type).catch(() => undefined);
+      await writeFileBytes(fileName(voice, id, hash), old.data, old.type).catch(() => undefined);
       return { audio: old.data, type: old.type, version };
     }
   }

@@ -120,6 +120,7 @@ export function Morning() {
   }, [context]);
   const [level] = useState(() => () => session.current?.recorder.level() ?? 0);
   const awake = useAwake();
+  const starting = useRef(false);
 
   // What the night left behind. Without a connection the morning works without it.
   useEffect(() => {
@@ -224,7 +225,18 @@ export function Morning() {
     setPhase({ name: "listening", question, paused: false });
   }
 
+  /** A second tap while everything is being set up must not start a second time. */
   async function begin() {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      await start();
+    } finally {
+      starting.current = false;
+    }
+  }
+
+  async function start() {
     // First thing in the tap, before anything waits: iOS allows sound only then.
     unlockAudio("conversation");
     if (!recordingSupported()) {

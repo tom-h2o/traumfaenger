@@ -323,24 +323,24 @@ function inTurn<T>(tab: string, work: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Where a row that was read earlier is now, or null when it is gone. Deleting
+ * A row that was read earlier as it is now, or null when it is gone. Deleting
  * a row moves those below it up, so a row number may be out of date by the
- * time it is used. The first of the app's columns identifies a row (ID, date,
- * week, name of the setting).
+ * time it is used, and its cells may have been changed meanwhile. The first of
+ * the app's columns identifies a row (ID, date, week, name of the setting).
  */
 async function locate(
   tab: string,
   columns: readonly string[],
   stored: StoredRow,
-): Promise<number | null> {
+): Promise<StoredRow | null> {
   const key = columns[0];
   const wanted = stored.values[key];
   const rows = await readRows(tab, columns);
-  if (rows.some((row) => row.rowNumber === stored.rowNumber && row.values[key] === wanted))
-    return stored.rowNumber;
+  const inPlace = rows.find((row) => row.rowNumber === stored.rowNumber && row.values[key] === wanted);
+  if (inPlace) return inPlace;
   const moved = wanted ? rows.filter((row) => row.values[key] === wanted) : [];
   if (moved.length > 1) throw new Error(`"${tab}" holds "${wanted}" more than once.`);
-  return moved[0]?.rowNumber ?? null;
+  return moved[0] ?? null;
 }
 
 export function appendRow(tab: string, columns: readonly string[], values: Row): Promise<void> {
@@ -349,7 +349,12 @@ export function appendRow(tab: string, columns: readonly string[], values: Row):
   );
 }
 
-/** Changes some cells of a stored row; every other cell keeps its value. */
+/**
+ * Changes some cells of a stored row; every other cell keeps its value. Only
+ * the cells in which `changes` differs from `stored` are written, onto the row
+ * as it is now: a caller that read the row a while ago does not put back what
+ * somebody else has changed since.
+ */
 export function updateRow(
   tab: string,
   columns: readonly string[],
@@ -358,11 +363,14 @@ export function updateRow(
 ): Promise<void> {
   return inTurn(tab, () =>
     withHeader(tab, columns, async () => {
-      const rowNumber = await locate(tab, columns, stored);
-      if (rowNumber === null) throw new Error(`A row of "${tab}" was deleted before it was changed.`);
+      const now = await locate(tab, columns, stored);
+      if (now === null) throw new Error(`A row of "${tab}" was deleted before it was changed.`);
+      const changed = Object.fromEntries(
+        Object.entries(changes).filter(([column, value]) => value !== stored.values[column]),
+      );
       // locate has read the tab, so this is the header as it is now.
       const header = await ensureHeader(tab, columns);
-      await backend().update(tab, rowNumber, toCells(header, columns, { ...stored.values, ...changes }));
+      await backend().update(tab, now.rowNumber, toCells(header, columns, { ...now.values, ...changed }));
     }),
   );
 }
@@ -375,8 +383,8 @@ export function deleteRow(tab: string, columns: readonly string[], stored: Store
   return inTurn(tab, () =>
     withHeader(tab, columns, async () => {
       // Looked up inside, so that a second try never deletes the row that moved up.
-      const rowNumber = await locate(tab, columns, stored);
-      if (rowNumber !== null) await backend().remove(tab, rowNumber);
+      const now = await locate(tab, columns, stored);
+      if (now !== null) await backend().remove(tab, now.rowNumber);
     }),
   );
 }

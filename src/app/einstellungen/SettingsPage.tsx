@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { loadSpeech, play, unlockAudio, type Playback } from "@/lib/client/audio";
-import { cachedSettings, fetchSettings, storeSettings } from "@/lib/client/settings";
+import { cachedSettings, fetchSettings, storeSettings, storeSettingsOnLeaving } from "@/lib/client/settings";
 import {
   MODE_NAMES,
   MODES,
@@ -39,6 +39,8 @@ export function SettingsPage() {
   const playback = useRef<Playback | null>(null);
   /** Only the newest change is written; a slider sends many in a row. */
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** A change that is not written yet. */
+  const unsaved = useRef<Settings | null>(null);
 
   useEffect(() => {
     fetchSettings()
@@ -54,9 +56,17 @@ export function SettingsPage() {
         if (error instanceof ApiError && error.unauthenticated) return;
         setVoices({ name: error instanceof ApiError && error.status === 503 ? "none" : "failed" });
       });
+    // Leaving within the short wait must not lose the last change.
+    const saveNow = () => {
+      if (pending.current) clearTimeout(pending.current);
+      if (unsaved.current) storeSettingsOnLeaving(unsaved.current);
+      unsaved.current = null;
+    };
+    window.addEventListener("pagehide", saveNow);
     return () => {
       playback.current?.stop();
-      if (pending.current) clearTimeout(pending.current);
+      window.removeEventListener("pagehide", saveNow);
+      saveNow();
     };
   }, []);
 
@@ -64,7 +74,9 @@ export function SettingsPage() {
     setSettings(next);
     setStatus("saving");
     if (pending.current) clearTimeout(pending.current);
+    unsaved.current = next;
     pending.current = setTimeout(() => {
+      unsaved.current = null;
       storeSettings(next)
         .then(() => setStatus("saved"))
         .catch((error) => {

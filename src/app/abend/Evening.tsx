@@ -66,6 +66,7 @@ const listed = (names: string[]) =>
 export function Evening() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
   const awake = useAwake();
+  const starting = useRef(false);
   const mic = useRef<Mic | null>(null);
   const voice = useRef<Voice | null>(null);
   /** Cuts short what the app is saying. */
@@ -133,7 +134,18 @@ export function Evening() {
     };
   }
 
+  /** A second tap while everything is being set up must not start a second time. */
   async function begin() {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      await start();
+    } finally {
+      starting.current = false;
+    }
+  }
+
+  async function start() {
     // First thing in the tap, before anything waits: iOS allows sound only then.
     unlockAudio("conversation");
     if (!recordingSupported()) {

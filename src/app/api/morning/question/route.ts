@@ -6,7 +6,11 @@ import { followUpsSchema, parseBody, transcriptSchema } from "@/lib/server/valid
 const Body = z.object({
   transcript: transcriptSchema,
   followUps: followUpsSchema,
-  nightNote: z.string().max(5000).default(""),
+  // Several notes of one night add up; the beginning is enough to ask about.
+  nightNote: z
+    .string()
+    .default("")
+    .transform((note) => note.slice(0, 5000)),
 });
 
 export const POST = api(async ({ request }) => {

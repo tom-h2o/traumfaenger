@@ -16,7 +16,16 @@ type View =
 /** Where to go after signing in: only ever a path within this app. */
 function destination(): string {
   const wanted = new URLSearchParams(window.location.search).get("weiter");
-  return wanted && wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/";
+  if (!wanted) return "/";
+  try {
+    // Read the way the browser will read it: it takes "\" for "/" and drops
+    // tabs and line breaks, so looking at the first characters is not enough.
+    const target = new URL(wanted, window.location.origin);
+    if (target.origin === window.location.origin) return target.pathname + target.search + target.hash;
+  } catch {
+    // Not an address at all.
+  }
+  return "/";
 }
 
 function explain(error: unknown): string {

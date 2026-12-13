@@ -38,3 +38,18 @@ export async function storeSettings(settings: Settings): Promise<Settings> {
   remember(settings);
   return remember((await postJson<{ settings: Settings }>("/api/settings", settings)).settings);
 }
+
+/**
+ * Stores the settings while the page is being left. The device has them at
+ * once; the request to the server is one the browser finishes on its own.
+ */
+export function storeSettingsOnLeaving(settings: Settings): void {
+  remember(settings);
+  void fetch("/api/settings", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+    credentials: "same-origin",
+    keepalive: true,
+  }).catch(() => undefined);
+}

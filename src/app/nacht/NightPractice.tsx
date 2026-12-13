@@ -44,6 +44,7 @@ export function NightPractice() {
   // The exercise from the settings; a tap switches to the other one.
   const [kind, setKind] = useState<Exercise>("MILD");
   const awake = useAwake();
+  const starting = useRef(false);
   const mic = useRef<Mic | null>(null);
   const voice = useRef<Voice | null>(null);
   const hush = useRef<(() => void) | null>(null);
@@ -95,7 +96,18 @@ export function NightPractice() {
     setPhase({ name: "end" });
   }
 
+  /** A second tap while everything is being set up must not start a second time. */
   async function begin() {
+    if (starting.current) return;
+    starting.current = true;
+    try {
+      await start();
+    } finally {
+      starting.current = false;
+    }
+  }
+
+  async function start() {
     // First thing in the tap, before anything waits: iOS allows sound only then.
     unlockAudio("conversation");
     awake.on();

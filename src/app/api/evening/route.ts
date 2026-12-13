@@ -22,7 +22,13 @@ const SIGNS = 3;
 export const POST = api(async ({ request }) => {
   const body = await parseBody(request, Body);
   const [intention, dreams] = await Promise.all([
-    body.wish ? intentionSentence(body.wish) : Promise.resolve(""),
+    // If the wording fails, the wish stands as it was said. The evening is stored either way.
+    body.wish
+      ? intentionSentence(body.wish).catch((error) => {
+          console.error("Absicht konnte nicht formuliert werden", error);
+          return body.wish;
+        })
+      : Promise.resolve(""),
     listDreams(),
   ]);
 

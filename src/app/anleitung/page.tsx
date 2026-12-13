@@ -74,6 +74,7 @@ const MODES: Mode[] = [
     notes: [
       "Am Morgen zeigt der Morgenmodus die Notiz und fragt gezielt danach. Aus Notiz und Erzählung wird ein einziger Eintrag.",
       "Die App spricht hier nicht und gibt keinen Ton von sich.",
+      "Schläfst du vor dem Tippen ein, endet die Aufnahme von selbst: nach einer halben Minute Stille, spätestens nach fünf Minuten.",
       "Nach der Notiz nimmt ein Tipp auf den Bildschirm noch eine auf. Zur Startseite kommst du über „Zurück“ ganz unten.",
       "Ohne Verbindung bleibt die Aufnahme auf dem Handy und wird später gesichert.",
     ],
