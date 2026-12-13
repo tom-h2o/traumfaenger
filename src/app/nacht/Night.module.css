@@ -26,14 +26,8 @@
   }
 }
 
-/* The way out fades with them. */
-.fadeOut {
-  animation: fade-away 30s ease-in 4s forwards;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .fade,
-  .fadeOut {
+  .fade {
     opacity: 0.4;
   }
 }

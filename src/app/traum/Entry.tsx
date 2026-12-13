@@ -6,9 +6,10 @@ import { DreamPicture } from "@/components/DreamPicture";
 import { Interpretation } from "@/components/Interpretation";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
-import { forget } from "@/lib/client/kept";
+import { forget, keep } from "@/lib/client/kept";
 import { isNightNote, isUnwritten, type Dream } from "@/lib/dream";
 import { Sheet } from "@/components/Sheet";
+import { Failed } from "@/components/Failed";
 
 type State = { name: "loading" | "missing" | "failed" } | { name: "ready"; dream: Dream };
 
@@ -41,12 +42,13 @@ export function Entry() {
     }
   }
 
-  async function remove(id: string) {
+  async function remove(id: string, what: string) {
     await deleteJson(`/api/dreams?id=${id}`).catch((error) => {
       // Already gone: nothing left to do.
       if (!(error instanceof ApiError && error.status === 404)) throw error;
     });
     forget("traeume");
+    keep("geloescht", what);
     // A full page load on purpose: pages are opened from the offline cache.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/traeume");
@@ -57,9 +59,10 @@ export function Entry() {
 
   return (
     <Sheet parent="/traeume" parentName="Übersicht">
+      <h1 className="sr-only">Traum</h1>
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "missing" && <p className="dim">Dieser Traum wurde nicht gefunden.</p>}
-      {state.name === "failed" && <p className="error" role="alert">Der Traum konnte nicht geladen werden.</p>}
+      {state.name === "failed" && <Failed>Der Traum konnte nicht geladen werden.</Failed>}
 
       {dream && (
         <>
@@ -111,7 +114,7 @@ export function Entry() {
 
           <DeleteButton
             label={note ? "Nachtnotiz löschen" : "Eintrag löschen"}
-            onDelete={() => remove(dream.id)}
+            onDelete={() => remove(dream.id, note ? "Nachtnotiz" : `„${dream.title || "Traum"}“`)}
           />
         </>
       )}

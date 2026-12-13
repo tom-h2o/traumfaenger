@@ -138,8 +138,8 @@
   /* Shown large while in focus, as a bead on the thread otherwise. */
   --large: clamp(0, calc(1 - var(--far) * 2.4), 1);
   --small: clamp(0, calc(var(--far) * 2.4 - 1.2), 1);
-  /* Further away, fainter. */
-  --dim: clamp(0.3, calc(1.5 - var(--far) * 0.4), 1);
+  /* Further away, fainter, but never so faint that the name cannot be read: it is still a link. */
+  --dim: clamp(0.6, calc(1.5 - var(--far) * 0.4), 1);
 }
 
 /* What can be tapped: the row of a bead, or the dreamcatcher with its name. */
@@ -214,7 +214,8 @@
   right: calc(50% + 1.5rem);
   text-align: right;
   font-size: 0.85rem;
-  color: var(--text-dim);
+  /* Quieter than the name beside it, within the same limit. */
+  opacity: calc(var(--small) * clamp(0.6, calc(var(--dim) * 0.72), 0.72));
 }
 
 .name {

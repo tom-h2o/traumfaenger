@@ -159,7 +159,7 @@ export function Evening() {
     } catch {
       return setPhase({
         name: "blocked",
-        message: "Ohne Mikrofon geht es nicht. Bitte erlaube den Zugriff in den Einstellungen.",
+        message: "Ohne Mikrofon geht es nicht. Erlaube es in den Einstellungen des iPhones unter Safari › Mikrofon, nicht in der App.",
       });
     }
     awake.on();

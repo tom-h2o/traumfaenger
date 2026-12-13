@@ -268,7 +268,7 @@ export function Morning() {
     } catch {
       return setPhase({
         name: "blocked",
-        message: "Ohne Mikrofon geht es nicht. Bitte erlaube den Zugriff in den Einstellungen.",
+        message: "Ohne Mikrofon geht es nicht. Erlaube es in den Einstellungen des iPhones unter Safari › Mikrofon, nicht in der App.",
       });
     }
     const settings = cachedSettings();
@@ -590,7 +590,7 @@ export function Morning() {
     return (
       <Sheet>
         <div className="stack fade-in">
-          <p className="dim small">Gespeichert</p>
+          <h1 className={stage.saved}>Dein Traum ist gespeichert</h1>
           <DreamCard
             dream={saved.dream}
             picture={<DreamPicture dream={saved.dream} drawing={saved.drawing} onDream={update} />}

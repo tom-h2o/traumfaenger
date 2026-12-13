@@ -200,7 +200,7 @@ export function NightPractice() {
         <button className={stage.stage} onClick={begin} aria-label="Nachtübung beginnen">
           <Logo size="min(36vw, 9rem)" className={styles.dimLogo} />
           <p className={stage.prompt}>Tippe, um zu beginnen</p>
-          <p className="dim small">
+          <p className="dim">
             Erst erzählst du leise, woran du dich erinnerst. Dann folgt die Übung {kind}.
           </p>
         </button>
@@ -255,7 +255,7 @@ export function NightPractice() {
           <p key={`${phase.kind}-${phase.index}`} className={`fade-in ${stage.line}`} aria-live="polite">
             {clip(step.clip).text}
           </p>
-          <p className="dim small">Lass die Augen zu. Die Übung endet von selbst.</p>
+          <p className="dim">Lass die Augen zu. Die Übung endet von selbst.</p>
           {phase.silent && (
             <p className="dim small">Der Ton ist gerade nicht zu hören. Tippe einmal auf den Bildschirm.</p>
           )}
@@ -271,7 +271,7 @@ export function NightPractice() {
   }
 
   return (
-    <Sheet className={`center ${stage.screen}`} theme="nacht" exitClassName={styles.fadeOut}>
+    <Sheet className={`center ${stage.screen}`} theme="nacht">
       <div className={styles.fade}>
         <p className={stage.prompt}>Schlaf weiter.</p>
         <p className="dim small">Der Bildschirm geht gleich von selbst aus.</p>

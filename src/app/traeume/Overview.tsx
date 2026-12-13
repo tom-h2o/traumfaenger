@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
-import { cameFrom, keep, kept } from "@/lib/client/kept";
+import { cameFrom, forget, keep, kept } from "@/lib/client/kept";
 import { imagePath, isNightNote, localDate, shiftDate, type Dream, type Night } from "@/lib/dream";
 import { dreamsPerWeek, tagsOf, topSigns } from "@/lib/stats";
 import styles from "./Overview.module.css";
 import { Sheet } from "@/components/Sheet";
+import { Failed } from "@/components/Failed";
 
 const WEEKS = 6;
 const DAYS = 30;
@@ -73,6 +74,8 @@ export function Overview() {
   const [tag, setTag] = useState<string | null>(null);
   /** The server could not be reached, and an older list is shown. */
   const [stale, setStale] = useState(false);
+  /** What was deleted on the page before this one. */
+  const [gone, setGone] = useState("");
   /** Where to scroll once the list is drawn: only on the way back from an entry. */
   const scrollTo = useRef<number | null>(null);
   const place = useRef({ query, tag });
@@ -89,6 +92,11 @@ export function Overview() {
     if (before) {
       setState({ name: "ready", dreams: before.dreams });
       setNights(before.nights);
+    }
+    const deleted = kept<string>("geloescht");
+    if (deleted) {
+      forget("geloescht");
+      setGone(deleted);
     }
     if (back) {
       setQuery(back.query);
@@ -174,8 +182,13 @@ export function Overview() {
         </a>
       </nav>
 
+      {gone && (
+        <p className="toast" data-leaves="" role="status">
+          Gelöscht: {gone}
+        </p>
+      )}
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
-      {state.name === "failed" && <p className="error" role="alert">{state.message}</p>}
+      {state.name === "failed" && <Failed>{state.message}</Failed>}
       {stale && (
         <p className="dim small" role="status">
           Gerade nicht zu erreichen. Du siehst den Stand von vorhin.

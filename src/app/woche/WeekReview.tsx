@@ -16,6 +16,7 @@ import { openVoice, wait, type Voice } from "@/lib/client/voice";
 import { readingSeconds } from "@/lib/clips";
 import { formatDate, localDate, shiftDate, weekStart, type Week } from "@/lib/dream";
 import { Sheet } from "@/components/Sheet";
+import { Failed } from "@/components/Failed";
 
 type Phase =
   | { name: "loading" }
@@ -303,7 +304,7 @@ export function WeekReview() {
       <h1>Deine Woche</h1>
 
       {phase.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
-      {phase.name === "failed" && <p className="error" role="alert">{phase.message}</p>}
+      {phase.name === "failed" && <Failed>{phase.message}</Failed>}
 
       {phase.name === "open" && (
         <section className="glass card stack">

@@ -148,7 +148,7 @@ export function Whisper() {
         </span>
         <span>
           {phase === "blocked"
-            ? "Bitte erlaube den Zugriff in den Einstellungen."
+            ? "Erlaube es in den Einstellungen des iPhones unter Safari › Mikrofon."
             : "Ein paar Stichworte genügen. Am Morgen fragt die App danach."}
         </span>
       </button>

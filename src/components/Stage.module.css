@@ -132,6 +132,12 @@
   min-width: 9rem;
 }
 
+/* The one thing to know after telling a dream. */
+.saved {
+  font-size: 1.7rem;
+  color: var(--amber);
+}
+
 .waiting {
   display: flex;
   flex-direction: column;

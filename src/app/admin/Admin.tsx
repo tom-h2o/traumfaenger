@@ -9,6 +9,7 @@ import { formatDate } from "@/lib/dream";
 import { MODE_NAMES, MODES, VOLUME } from "@/lib/settings";
 import styles from "./Admin.module.css";
 import { Sheet } from "@/components/Sheet";
+import { Failed } from "@/components/Failed";
 
 type ClipStatus = "fehlt" | "erzeugt" | "veraltet";
 type ClipInfo = Clip & { status: ClipStatus; version: string | null };
@@ -94,7 +95,7 @@ function Clips() {
     return (
       <section className="glass card stack">
         <h2>Feste Audiotexte</h2>
-        {error ? <p className="error" role="alert">{error}</p> : <p className="dim loading" role="status">Lädt …</p>}
+        {error ? <Failed>{error}</Failed> : <p className="dim loading" role="status">Lädt …</p>}
       </section>
     );
   }
@@ -217,7 +218,7 @@ function UsageCard() {
   return (
     <section className="glass card stack">
       <h2>Verbrauch</h2>
-      {failed && <p className="error">Der Verbrauch konnte nicht geladen werden.</p>}
+      {failed && <Failed>Der Verbrauch konnte nicht geladen werden.</Failed>}
       {!usage && !failed && <p className="dim loading" role="status">Lädt …</p>}
       {usage && (
         <>

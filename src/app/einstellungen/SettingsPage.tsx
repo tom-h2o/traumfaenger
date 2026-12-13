@@ -36,6 +36,8 @@ export function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [voices, setVoices] = useState<Voices>({ name: "loading" });
   const [all, setAll] = useState(false);
+  /** The voice that was chosen when the page opened: it leads the list, and the list stays as it is. */
+  const [lead, setLead] = useState<string | null>(null);
   const [status, setStatus] = useState<"" | "saving" | "saved" | "failed">("");
   const [previewing, setPreviewing] = useState<string | null>(null);
   const playback = useRef<Playback | null>(null);
@@ -46,10 +48,15 @@ export function SettingsPage() {
 
   useEffect(() => {
     fetchSettings()
-      .then(setSettings)
+      .then((loaded) => {
+        setSettings(loaded);
+        setLead(loaded.voiceId);
+      })
       .catch((error) => {
         if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
-        setSettings(cachedSettings());
+        const kept = cachedSettings();
+        setSettings(kept);
+        setLead(kept.voiceId);
         setStatus("failed");
       });
     getJson<{ voices: VoiceOption[] }>("/api/voices")
@@ -119,17 +126,19 @@ export function SettingsPage() {
   }
 
   const list = voices.name === "ready" ? voices.voices : [];
-  const chosenFirst = [...list].sort(
-    (a, b) => Number(b.id === settings.voiceId) - Number(a.id === settings.voiceId),
-  );
-  const shown = all ? chosenFirst : chosenFirst.slice(0, FEW);
+  // Sorting by the current choice would move the rows under the finger with every tap.
+  const chosenFirst = [...list].sort((a, b) => Number(b.id === lead) - Number(a.id === lead));
+  const few = chosenFirst.slice(0, FEW);
+  // A voice chosen further down stays in view when the list is short again.
+  const chosenBelow = chosenFirst.slice(FEW).filter((voice) => voice.id === settings.voiceId);
+  const shown = all ? chosenFirst : [...few, ...chosenBelow];
   const speaks = voices.name === "ready";
 
   return (
     <Sheet>
       <h1>Einstellungen</h1>
 
-      <p className={`small ${status === "failed" ? "error" : "dim"} ${styles.status}`} role="status">
+      <p key={status} className={`toast ${status === "failed" ? "error" : ""}`} data-leaves={status === "saved" ? "" : undefined} role="status">
         {status === "saving" && "Speichert …"}
         {status === "saved" && "Gespeichert."}
         {status === "failed" && "Das Speichern hat nicht geklappt. Prüfe die Verbindung."}

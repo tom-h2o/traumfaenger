@@ -7,6 +7,7 @@ import { formatDate, type Dream } from "@/lib/dream";
 import { picturesOf } from "@/lib/pictures";
 import styles from "./Gallery.module.css";
 import { Sheet } from "@/components/Sheet";
+import { Failed } from "@/components/Failed";
 
 type State = { name: "loading" } | { name: "failed"; message: string } | { name: "ready"; dreams: Dream[] };
 
@@ -37,7 +38,7 @@ export function Gallery() {
       <h1>Traumbilder</h1>
 
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
-      {state.name === "failed" && <p className="error" role="alert">{state.message}</p>}
+      {state.name === "failed" && <Failed>{state.message}</Failed>}
 
       {state.name === "ready" && pictures.length === 0 && (
         <section className="glass card stack">

@@ -59,6 +59,18 @@ h3 {
   font-variant-numeric: lining-nums;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+/* No single word alone on a last line, where the browser can avoid it. */
+p,
+li {
+  text-wrap: pretty;
+}
+
 h1 {
   font-size: 2.25rem;
 }
@@ -106,7 +118,7 @@ input {
 /* Evening is dimmed; night practice and whispering keep only a faint glimmer. */
 .page[data-theme="abend"] {
   --text: #cdc6b8;
-  --text-dim: rgba(230, 223, 208, 0.5);
+  --text-dim: rgba(230, 223, 208, 0.57);
   --text-faint: rgba(230, 223, 208, 0.3);
   --amber: #c99f5d;
   --glass: rgba(255, 255, 255, 0.035);
@@ -227,6 +239,40 @@ input {
   backdrop-filter: none;
 }
 
+/* A short word about what just happened, floating above the way out so it is
+   seen from anywhere on the page. */
+.toast {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 4.5rem);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2.5rem);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(14, 17, 38, 0.92);
+  border: 1px solid var(--glass-edge);
+  font-size: 0.875rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.toast:empty {
+  display: none;
+}
+
+/* Good news has said its piece after a moment. */
+.toast[data-leaves] {
+  animation: toast-leave 0.4s var(--ease) 2.4s forwards;
+}
+
+@keyframes toast-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 .center {
   align-items: center;
   justify-content: center;
@@ -259,6 +305,16 @@ input {
 
 .small {
   font-size: 0.875rem;
+}
+
+/* For a heading that belongs to the page's outline but not to its look. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .amber {
@@ -344,6 +400,15 @@ input {
   padding: 0.5rem 1rem;
 }
 
+/* In the dimmed themes nothing glows: the main button keeps its place, not its light. */
+.page[data-theme="abend"] .btn-primary,
+.page[data-theme="nacht"] .btn-primary {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+  color: var(--amber);
+  box-shadow: none;
+}
+
 .btn-wide {
   width: 100%;
 }
@@ -396,6 +461,13 @@ input {
   transition: background 0.2s var(--ease);
 }
 
+/* The shape stays small; what can be hit is larger. */
+.switch::before {
+  content: "";
+  position: absolute;
+  inset: -0.45rem -0.3rem;
+}
+
 .switch::after {
   content: "";
   position: absolute;
@@ -433,7 +505,7 @@ input {
 }
 
 .segments button {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   border: none;
   border-radius: 999px;
   background: none;

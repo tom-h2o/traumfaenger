@@ -174,7 +174,7 @@ export default function Page() {
 
         <nav className="chips" aria-label="Themen">
           {TOPICS.map((topic) => (
-            <a key={topic.id} href={`#${topic.id}`} className="chip">
+            <a key={topic.id} href={`#${topic.id}`} className={`chip ${styles.jump}`}>
               {topic.name}
             </a>
           ))}
@@ -194,6 +194,8 @@ export default function Page() {
               "Unten in der Mitte schwebt immer derselbe Knopf: „Schließen“ führt zur Startseite. Steht dort ein Name mit Pfeil, etwa „Übersicht“, führt er eine Ebene zurück.",
               "Auch ein groß gezeigtes Traumbild schließt sich, wenn du es nach unten ziehst.",
               "Bleibt die App lange im Hintergrund, etwa über Nacht, öffnet sie sich wieder mit der Startseite, passend zur Uhrzeit.",
+              "Hast du etwas gespeichert oder gelöscht, steht das kurz in einer Zeile über dem Knopf unten und verschwindet von selbst.",
+              "Lässt sich eine Seite einmal nicht laden, steht dort „Erneut versuchen“. Ein Tipp darauf lädt sie neu.",
               "Oben rechts steht in jedem laufenden Modus „Beenden“. Damit hörst du mittendrin auf. Was du bis dahin erzählt hast, geht nicht verloren: Es wird beim nächsten Öffnen der Startseite zum Eintrag.",
               "Leuchtet der Traumfänger im Takt deiner Stimme, hört die App zu.",
               "Der Bildschirm bleibt an, solange ein Modus läuft. Die Lautstärke stellst du am Gerät ein; abends und nachts spricht die App von sich aus leiser.",

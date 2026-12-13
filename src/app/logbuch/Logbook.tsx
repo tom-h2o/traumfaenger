@@ -7,6 +7,7 @@ import { forget } from "@/lib/client/kept";
 import { formatDate, isNightNote, localDate, shiftDate, type Dream, type Night, type Week } from "@/lib/dream";
 import styles from "./Logbook.module.css";
 import { Sheet } from "@/components/Sheet";
+import { Failed } from "@/components/Failed";
 
 type Data = { dreams: Dream[]; nights: Night[]; weeks: Week[] };
 type State = { name: "loading" } | { name: "failed"; message: string } | { name: "ready"; data: Data };
@@ -198,6 +199,9 @@ export function Logbook() {
 
   const groups = useMemo(() => (state.name === "ready" ? groupsOf(itemsOf(state.data)) : []), [state]);
 
+  /** What was deleted last, and the how-manieth deletion that was: each one is said anew. */
+  const [gone, setGone] = useState<{ what: string; count: number } | null>(null);
+
   // One deletion at a time, even when two are confirmed in quick succession.
   const queue = useRef<Promise<void>>(Promise.resolve());
 
@@ -212,6 +216,7 @@ export function Logbook() {
       // Read afresh: deleting a dream can change what is noted about its night.
       const data = await fetchAll();
       setState({ name: "ready", data });
+      setGone((before) => ({ what: item.kind, count: (before?.count ?? 0) + 1 }));
     });
     queue.current = turn.catch(() => undefined);
     return turn;
@@ -225,8 +230,13 @@ export function Logbook() {
         löschen; das lässt sich nicht rückgängig machen.
       </p>
 
+      {gone && (
+        <p key={gone.count} className="toast" data-leaves="" role="status">
+          Gelöscht: {gone.what}
+        </p>
+      )}
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
-      {state.name === "failed" && <p className="error" role="alert">{state.message}</p>}
+      {state.name === "failed" && <Failed>{state.message}</Failed>}
       {state.name === "ready" && groups.length === 0 && (
         <section className="glass card stack">
           <h2>Noch nichts festgehalten</h2>

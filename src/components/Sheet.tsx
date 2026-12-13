@@ -17,7 +17,6 @@ export function Sheet({
   parent = "/",
   parentName,
   className = "",
-  exitClassName = "",
   theme,
   children,
 }: {
@@ -26,8 +25,6 @@ export function Sheet({
   /** Named when closing leads to another view and not to the start screen. */
   parentName?: string;
   className?: string;
-  /** For a view whose way out behaves in its own way, such as fading with the rest. */
-  exitClassName?: string;
   theme?: string;
   children: ReactNode;
 }) {
@@ -84,7 +81,7 @@ export function Sheet({
       <a
         ref={exit}
         href={parent}
-        className={`exit ${exitClassName}`}
+        className="exit"
         data-theme={theme}
         onClick={(event) => {
           // Opening in a new tab and the like stay what they are.

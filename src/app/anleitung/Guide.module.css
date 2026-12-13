@@ -1,3 +1,9 @@
+/* The chips at the top are links: large enough to hit. */
+.jump {
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+}
+
 /* A chip jumps to its topic; the title should not end up under the notch. */
 .topic {
   scroll-margin-top: calc(env(safe-area-inset-top) + 1rem);
