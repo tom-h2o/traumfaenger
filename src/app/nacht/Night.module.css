@@ -82,3 +82,17 @@
   border: 1px solid rgba(230, 223, 208, 0.09);
   color: rgba(230, 223, 208, 0.34);
 }
+
+.blackHelp {
+  position: fixed;
+  z-index: 2;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 0.9rem);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.9rem;
+  padding: 0 1.25rem;
+  color: rgba(230, 223, 208, 0.34);
+  white-space: nowrap;
+}

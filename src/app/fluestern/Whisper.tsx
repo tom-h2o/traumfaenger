@@ -151,6 +151,10 @@ export function Whisper() {
             : "Ein paar Stichworte genügen. Am Morgen fragt die App danach."}
         </span>
       </button>
+      {/* Out of the thumb's way at the top: everything below it records. */}
+      <a href="/anleitung#fluestern" className={styles.blackHelp}>
+        Wie geht das?
+      </a>
       <BackLink className={styles.blackLink}>Schließen</BackLink>
     </main>
   );

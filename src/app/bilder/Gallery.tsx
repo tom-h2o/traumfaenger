@@ -34,7 +34,7 @@ export function Gallery() {
   const pictures = useMemo(() => (state.name === "ready" ? picturesOf(state.dreams) : []), [state]);
 
   return (
-    <Sheet parent="/traeume" parentName="Übersicht">
+    <Sheet parent="/traeume" parentName="Tagebuch">
       <h1>Traumbilder</h1>
 
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}

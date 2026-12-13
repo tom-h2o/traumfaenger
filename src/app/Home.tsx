@@ -9,7 +9,7 @@ import { darkAt } from "@/lib/client/clock";
 import { uploadWaiting } from "@/lib/client/dreams";
 import { waitingDreams } from "@/lib/client/queue";
 import { fetchSettings } from "@/lib/client/settings";
-import { localDate, weekStart, type Week } from "@/lib/dream";
+import { localDate, nightDate, weekStart, type Week } from "@/lib/dream";
 import styles from "./Home.module.css";
 import { Timeline, type Stop } from "./Timeline";
 
@@ -32,6 +32,15 @@ function byHour(hour: number): { hello: string; likely: Stop; theme?: string } {
   return { hello: "Guten Abend", likely: EVENING, theme: "abend" };
 }
 
+/**
+ * The night the thread stands for: until the evening hangs in the middle, the
+ * one that ended this morning; from then on, the one that is coming.
+ */
+function threadNight(): string {
+  const now = new Date();
+  return byHour(now.getHours()).likely === EVENING ? nightDate(now) : localDate(now);
+}
+
 /** The day and the part of it that decides what the start screen shows. */
 function partOfDay(): string {
   const plan = byHour(new Date().getHours());
@@ -39,6 +48,8 @@ function partOfDay(): string {
 }
 
 type Waiting = { count: number; state: "idle" | "uploading" | "offline" };
+type Done = { abend: boolean; fluestern: boolean; nacht: boolean; morgen: { id: string; title: string } | null };
+const NOTHING_DONE: Done = { abend: false, fluestern: false, nacht: false, morgen: null };
 
 export function Home() {
   // Greeting and order depend on the device's clock, so they are filled in after loading.
@@ -46,6 +57,8 @@ export function Home() {
   const [waiting, setWaiting] = useState<Waiting>({ count: 0, state: "idle" });
   const [noDream, setNoDream] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [askBackAsleep, setAskBackAsleep] = useState(false);
+  /** What of this night is already done. */
+  const [done, setDone] = useState<Done>(NOTHING_DONE);
   const [weekOpen, setWeekOpen] = useState(false);
   // Counts the times the page was looked at afresh: it may stay open from the evening to the morning.
   const [visit, setVisit] = useState(0);
@@ -90,9 +103,15 @@ export function Home() {
             if (Object.values(settings.speech).some(Boolean)) return keepClipsReady();
           })
           .catch(() => undefined);
-        void getJson<{ askBackAsleep: boolean }>(`/api/morning/context?date=${localDate()}`)
-          .then((context) => !cancelled && setAskBackAsleep(context.askBackAsleep))
-          .catch(() => undefined);
+        const marks = () =>
+          getJson<{ askBackAsleep: boolean; done?: Done }>(`/api/morning/context?date=${threadNight()}`)
+            .then((context) => {
+              if (cancelled) return;
+              setAskBackAsleep(context.askBackAsleep);
+              setDone(context.done ?? NOTHING_DONE);
+            })
+            .catch(() => undefined);
+        void marks();
         if (today.getDay() === 0) {
           void getJson<{ weeks: Week[] }>("/api/week")
             .then(({ weeks }) => {
@@ -106,6 +125,8 @@ export function Home() {
         if (count > 0) {
           await uploadWaiting();
           if (!cancelled) setWaiting({ count: await waitingDreams(), state: "idle" });
+          // What was just handed in counts as done as well.
+          void marks();
         }
       } catch (error) {
         if (cancelled) return;
@@ -169,8 +190,24 @@ export function Home() {
       )}
     </>
   );
+  const toldDream = done.morgen && (
+    <a href={`/traum?id=${done.morgen.id}`} className={`btn glass ${styles.noDream}`}>
+      {done.morgen.title ? `„${done.morgen.title}“ ansehen` : "Den Traum ansehen"}
+    </a>
+  );
+  const words: Record<string, string | undefined> = {
+    abend: done.abend ? "erledigt" : undefined,
+    fluestern: done.fluestern ? "notiert" : undefined,
+    nacht: done.nacht ? "gemacht" : undefined,
+    morgen: done.morgen ? "erzählt" : undefined,
+  };
   const stops = [
-    ...NIGHT_STOPS.map((stop) => (stop === MORNING ? { ...stop, extra: noDreamButton } : stop)),
+    ...NIGHT_STOPS.map((stop) => ({
+      ...stop,
+      done: words[stop.id],
+      // A dream that is told leads to its entry; before that, a night without one can be noted.
+      ...(stop === MORNING ? { extra: toldDream || noDreamButton } : {}),
+    })),
     // On Sundays the week's review follows the morning, until its last word is said.
     ...(now?.sunday && weekOpen ? [WEEK] : []),
   ];
@@ -197,15 +234,15 @@ export function Home() {
           </p>
         )}
 
-        {/* Only in the morning: right after the practice nobody knows yet how falling asleep went. */}
-        {now && morning && askBackAsleep && <BackAsleep date={localDate()} brief />}
+        {/* After a dream is told this is asked on its screen. Here only once the morning's
+            telling is settled, so that it does not stand in its way. */}
+        {now && morning && askBackAsleep && (noDream === "saved" || done.morgen) && (
+          <BackAsleep date={localDate()} brief />
+        )}
 
         <div className={`row ${styles.links}`}>
           <a href="/traeume" className="btn btn-plain">
-            Übersicht
-          </a>
-          <a href="/anleitung" className="btn btn-plain">
-            Anleitung
+            Tagebuch
           </a>
           <a href="/einstellungen" className="btn btn-plain">
             Einstellungen

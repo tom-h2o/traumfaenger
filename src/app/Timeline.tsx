@@ -15,7 +15,15 @@ export type Stop = {
   extra?: ReactNode;
   /** Set apart in colour: not part of every night. */
   special?: boolean;
+  /** Already done tonight: one word for it, shown with a check mark. */
+  done?: string;
 };
+
+const Check = () => (
+  <svg className={styles.check} viewBox="0 0 12 10" width="12" height="10" aria-hidden="true">
+    <path d="M1 5.2l3.3 3.3L11 1.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 /** Pixels of scrolling from one stop to the next. */
 const STEP = 110;
@@ -141,13 +149,14 @@ export function Timeline({
                   }}
                   className={styles.stop}
                   data-special={stop.special || undefined}
+                  data-done={stop.done ? "" : undefined}
                 >
                   {/* Plain links throughout the app: a full page load is served from
                       the offline cache, which a client-side navigation is not. */}
                   <a
                     href={stop.href}
                     className={styles.link}
-                    aria-label={`${stop.name}, ${stop.when}`}
+                    aria-label={`${stop.name}, ${stop.when}${stop.done ? `, ${stop.done}` : ""}`}
                     onFocus={(event) => {
                       // Reached by keyboard: bring it into the middle.
                       if (event.currentTarget.matches(":focus-visible")) {
@@ -160,10 +169,22 @@ export function Timeline({
                     </span>
                     <span className={styles.bead} />
                     <span className={styles.when}>{stop.when}</span>
-                    <span className={styles.name}>{stop.name}</span>
+                    <span className={styles.name}>
+                      {stop.name}
+                      {stop.done && <Check />}
+                    </span>
                     <span className={styles.title}>
                       <span className={styles.titleName}>{stop.name}</span>
-                      <span className={styles.titleWhen}>{stop.when}</span>
+                      <span className={styles.titleWhen}>
+                        {stop.done ? (
+                          <span className={styles.doneWord}>
+                            <Check />
+                            {stop.done}
+                          </span>
+                        ) : (
+                          stop.when
+                        )}
+                      </span>
                     </span>
                   </a>
                   {stop.extra && <div className={styles.extra}>{stop.extra}</div>}

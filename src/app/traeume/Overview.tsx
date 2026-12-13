@@ -130,8 +130,8 @@ export function Overview() {
           name: "failed",
           message:
             error instanceof ApiError && error.offline
-              ? "Ohne Verbindung lässt sich die Übersicht nicht laden."
-              : "Die Übersicht konnte nicht geladen werden.",
+              ? "Ohne Verbindung lässt sich das Tagebuch nicht laden."
+              : "Das Tagebuch konnte nicht geladen werden.",
         });
       });
 
@@ -182,7 +182,7 @@ export function Overview() {
 
   return (
     <Sheet>
-      <h1>Übersicht</h1>
+      <h1>Tagebuch</h1>
       <nav className={styles.more} aria-label="Mehr">
         <a href="/bilder" className={styles.door}>
           Traumbilder

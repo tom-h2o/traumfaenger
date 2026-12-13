@@ -138,6 +138,16 @@ export function SettingsPage() {
     <Sheet>
       <h1>Einstellungen</h1>
 
+      <a href="/anleitung" className={styles.guide}>
+        <span>
+          Anleitung
+          <span className="dim small">Wie die App funktioniert, Schritt für Schritt</span>
+        </span>
+        <svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true">
+          <path d="M1 1l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
+
       <p key={status} className={`toast ${status === "failed" ? "error" : ""}`} data-leaves={status === "saved" ? "" : undefined} role="status">
         {status === "saving" && "Speichert …"}
         {status === "saved" && "Gespeichert."}
@@ -303,9 +313,6 @@ export function SettingsPage() {
       </section>
 
       <nav className="stack" aria-label="Weiteres">
-        <a href="/anleitung" className="btn glass btn-wide">
-          Anleitung
-        </a>
         <a href="/admin" className="btn glass btn-wide">
           Admin-Bereich
         </a>

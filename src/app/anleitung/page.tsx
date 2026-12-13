@@ -1,6 +1,7 @@
 import { Sky } from "@/components/Sky";
 import { Address } from "./Address";
 import styles from "./Guide.module.css";
+import { BackLink } from "@/components/BackLink";
 import { Sheet } from "@/components/Sheet";
 
 export const metadata = { title: "Anleitung · Traumfänger" };
@@ -38,6 +39,7 @@ const MODES: Mode[] = [
       "„Deutung anfragen“ schreibt eine Deutung zum Traum. Sie ist eine Spekulation und bleibt vom Eintrag getrennt.",
       "Wechselst du mitten in der Aufnahme die App, pausiert sie. Ein Tipp setzt sie fort.",
       "Kein Traum da? Tippe auf der Startseite unter „Traum erzählen“ auf „Kein Traum erinnert“. So stimmt die Erinnerungsquote. Vertippt? „Rückgängig“ daneben nimmt es zurück.",
+      "Hast du den Traum erzählt, steht auf der Startseite ein Haken am Morgen, und statt „Kein Traum erinnert“ führt ein Knopf zu deinem Eintrag.",
     ],
   },
   {
@@ -51,7 +53,7 @@ const MODES: Mode[] = [
       "Tippe auf „Beginnen“.",
       "Danach kannst du die Augen schließen. Erste Frage: Was hat dich heute beschäftigt? Ein Satz genügt. Wenn du ein paar Sekunden nichts mehr sagst, geht es von selbst weiter.",
       "Zweite Frage: Wovon möchtest du heute Nacht träumen?",
-      "Die App macht daraus deinen Satz für die Nacht, zum Beispiel „Heute Nacht fliege ich über das Meer“, und nennt deine häufigsten Traumzeichen.",
+      "Die App macht daraus deinen Vorsatz für die Nacht, zum Beispiel „Heute Nacht fliege ich über das Meer“, und nennt deine häufigsten Traumzeichen.",
       "Gleich darauf beginnt von selbst eine kurze geführte Übung zum Einschlafen. Zwischen den Sätzen lässt die App dir Zeit. Danach legst du das Handy weg.",
     ],
     notes: [
@@ -98,7 +100,7 @@ const MODES: Mode[] = [
       "MILD: Du gehst den Traum noch einmal durch und nimmst dir vor, beim nächsten Mal zu merken, dass du träumst.",
       "SSILD: Du achtest reihum auf Sehen, Hören und Körpergefühl, ohne etwas zu erwarten.",
       "Welche der beiden Übungen kommt, legst du einmal in den Einstellungen fest. Nachts gibt es dazu nichts zu entscheiden.",
-      "Was du erzählt hast, wird im Hintergrund zu einem Eintrag. Am Morgen fragt die Startseite, ob du schnell wieder eingeschlafen bist.",
+      "Was du erzählt hast, wird im Hintergrund zu einem Eintrag. Am Morgen fragt die App, ob du schnell wieder eingeschlafen bist: gleich nach dem Traumerzählen, oder auf der Startseite, sobald der Morgen erledigt ist.",
     ],
   },
   {
@@ -106,7 +108,7 @@ const MODES: Mode[] = [
     name: "Wochenrückblick",
     purpose: "Ein kurzes Gespräch über die Träume der Woche.",
     when: "Sonntags, wann du magst. Es kommt keine Benachrichtigung.",
-    open: "Sonntags hängt er auf der Startseite als letzter Punkt am Faden, unter dem Morgen. An anderen Tagen findest du ihn in der Übersicht.",
+    open: "Sonntags hängt er auf der Startseite als letzter Punkt am Faden, unter dem Morgen. An anderen Tagen findest du ihn im Tagebuch.",
     path: "/woche",
     steps: [
       "Tippe auf „Rückblick beginnen“.",
@@ -124,12 +126,22 @@ const MODES: Mode[] = [
 const TOPICS = [
   { id: "bedienung", name: "Bedienung" },
   ...MODES.map(({ id, name }) => ({ id, name })),
-  { id: "uebersicht", name: "Übersicht" },
+  { id: "tagebuch", name: "Tagebuch" },
   { id: "einstellungen", name: "Einstellungen" },
   { id: "kurzbefehle", name: "Kurzbefehle" },
   { id: "offline", name: "Ohne Verbindung" },
   { id: "daten", name: "Deine Daten" },
 ];
+
+/**
+ * The guide is opened from the settings and from the first screen of each
+ * mode. Closing leads back to whichever it was; from the start screen it
+ * simply closes.
+ */
+const OPENED_FROM: Record<string, string> = {
+  "/": "",
+  ...Object.fromEntries(MODES.flatMap((mode) => (mode.path ? [[mode.path.split("?")[0], mode.name]] : []))),
+};
 
 function List({ items }: { items: string[] }) {
   return (
@@ -145,7 +157,7 @@ export default function Page() {
   return (
     <>
       <Sky />
-      <Sheet>
+      <Sheet parent="/einstellungen" parentName="Einstellungen" from={OPENED_FROM}>
         <h1>Anleitung</h1>
 
         <section className="glass card stack">
@@ -172,7 +184,8 @@ export default function Page() {
           <p className="dim small">
             Die Startseite zeigt die Nacht als Faden, oben der Abend, unten der Morgen. Groß in der
             Mitte hängt, was zur Uhrzeit passt. Wische am Faden entlang oder tippe einen Punkt an,
-            um etwas anderes zu öffnen.
+            um etwas anderes zu öffnen. Was in dieser Nacht schon erledigt ist, trägt am Faden einen
+            Haken.
           </p>
         </section>
 
@@ -194,8 +207,9 @@ export default function Page() {
               "Nur im Flüstermodus tippst du weiterhin, wenn du fertig bist.",
               "Bleibt die Stimme einmal stumm, tippe einmal auf den Bildschirm. Das iPhone hält den Ton manchmal an, etwa nach einem Anruf, und ein Tipp weckt ihn wieder.",
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
-              "Übersicht, Anleitung, Einstellungen und die ersten Bildschirme der Modi liegen als Blatt über der Startseite. Zieh ein Blatt von ganz oben nach unten, und es schließt sich. Bist du weiter unten in einer Liste, blättert dasselbe Ziehen nur zurück nach oben.",
-              "Unten in der Mitte schwebt immer derselbe Knopf: „Schließen“ führt zur Startseite. Steht dort ein Name mit Pfeil, etwa „Übersicht“, führt er eine Ebene zurück.",
+              "Tagebuch, Einstellungen, Anleitung und die ersten Bildschirme der Modi liegen als Blatt über der Startseite. Zieh ein Blatt von ganz oben nach unten, und es schließt sich. Bist du weiter unten in einer Liste, blättert dasselbe Ziehen nur zurück nach oben.",
+              "Unten in der Mitte schwebt immer derselbe Knopf: „Schließen“ führt zur Startseite. Steht dort ein Name mit Pfeil, etwa „Tagebuch“, führt er eine Ebene zurück.",
+              "Diese Anleitung öffnest du ganz oben in den Einstellungen. Auf dem ersten Bildschirm jedes Modus steht außerdem „Wie geht das?“: Das schlägt gleich das passende Kapitel auf, und der Knopf unten führt dich wieder zurück in den Modus.",
               "Schließen heißt zurückgehen: Was du geschlossen hast, liegt nicht mehr hinter dir. Ein Wischen vom linken Bildschirmrand holt es also nicht wieder hervor.",
               "Bis sechs Uhr früh bleibt die App so dunkel wie in der Nacht, auch wenn du dann schon deinen Traum erzählst.",
               "Auch ein groß gezeigtes Traumbild schließt sich, wenn du es nach unten ziehst.",
@@ -231,30 +245,31 @@ export default function Page() {
             <h3 className={styles.sub}>Gut zu wissen</h3>
             <List items={mode.notes} />
             {mode.path && (
-              <a href={mode.path.split("?")[0]} className="btn glass btn-wide">
+              <BackLink to={mode.path.split("?")[0]} className="btn glass btn-wide">
                 {mode.name} öffnen
-              </a>
+              </BackLink>
             )}
           </section>
         ))}
 
-        <section id="uebersicht" className={`glass card stack ${styles.topic}`}>
-          <h2>Übersicht und Einträge</h2>
+        <section id="tagebuch" className={`glass card stack ${styles.topic}`}>
+          <h2>Tagebuch und Einträge</h2>
           <List
             items={[
-              "Die Übersicht ist dein Tagebuch: jeder Traum als eine Zeile, der neueste oben, nach Monaten geordnet. Ein Tipp auf eine Zeile öffnet den Eintrag: mit Skizze, Deutung und dem, was du wörtlich erzählt hast. Dort kannst du auch ein neues Bild zeichnen lassen.",
+              "Im Tagebuch steht jeder Traum als eine Zeile, der neueste oben, nach Monaten geordnet. Ein Tipp auf eine Zeile öffnet den Eintrag: mit Skizze, Deutung und dem, was du wörtlich erzählt hast. Dort kannst du auch ein neues Bild zeichnen lassen. Weil das neue Bild das alte ersetzt, fragt die App vorher einmal nach.",
+              "Im Eintrag blätterst du durch Wischen zur Seite: nach links zum älteren Eintrag, nach rechts zum neueren. Der Knopf unten führt trotzdem geradewegs zurück ins Tagebuch.",
               "Mit „Suchen“ findest du einen Traum über ein Wort aus Titel, Text oder Stichworten.",
               "Die Zeile „Diese Woche“ klappt die Zahlen auf: wie viele Träume du pro Woche festgehalten hast und in wie vielen Nächten du dich erinnert hast. Darunter stehen deine Traumzeichen: Personen, Orte und Seltsames, die in den letzten 30 Tagen mehrfach vorkamen. Je öfter, desto heller der Stern. Tippst du eines an, zeigt die Liste nur die Träume dazu.",
               "Kommst du aus einem Eintrag zurück, steht die Liste dort, wo du sie verlassen hast.",
               "Steht bei einem Eintrag „Noch nicht ausformuliert“, konnte die App ihn beim Speichern nicht schreiben. Ein Tipp holt das nach, verloren ist nichts.",
               "Ein Tipp auf ein Traumbild im Eintrag oder unter „Traumbilder“ zeigt es groß. In der Großansicht blätterst du durch Wischen oder mit den Pfeilen zum nächsten Bild.",
-              "„Traumbilder“ (oben in der Übersicht) zeigt alle Bilder auf einen Blick.",
-              "Das Logbuch (oben in der Übersicht) zeigt Nacht für Nacht alles, was die App festgehalten hat: Träume, Nachtübung, Nachtnotizen, Abend und Wochenrückblicke. Das Neueste steht oben, auch innerhalb einer Nacht: erst der Traum vom Morgen, darunter, was davor war. Jeden Punkt kannst du dort einzeln löschen.",
+              "„Traumbilder“ (oben im Tagebuch) zeigt alle Bilder auf einen Blick.",
+              "Das Logbuch (oben im Tagebuch) zeigt Nacht für Nacht alles, was die App festgehalten hat: Träume, Nachtübung, Nachtnotizen, Abend und Wochenrückblicke. Das Neueste steht oben, auch innerhalb einer Nacht: erst der Traum vom Morgen, darunter, was davor war. Jeden Punkt kannst du dort einzeln löschen.",
               "Löschen ist endgültig und gilt auch für das Google Sheet. Bei einem Traum verschwindet das Bild mit. Einen Eintrag kannst du auch ganz unten in seiner Ansicht löschen.",
             ]}
           />
           <a href="/traeume" className="btn glass btn-wide">
-            Übersicht öffnen
+            Tagebuch öffnen
           </a>
         </section>
 
@@ -269,9 +284,9 @@ export default function Page() {
               "Dort findest du auch den Verbrauch des Monats, deine Passkeys, einen neuen Wiederherstellungscode und den Export aller Daten als Datei.",
             ]}
           />
-          <a href="/einstellungen" className="btn glass btn-wide">
+          <BackLink to="/einstellungen" className="btn glass btn-wide">
             Einstellungen öffnen
-          </a>
+          </BackLink>
         </section>
 
         <section id="kurzbefehle" className={`glass card stack ${styles.topic}`}>
@@ -312,7 +327,7 @@ export default function Page() {
               "Die App öffnet auch ohne Netz, und du kannst aufnehmen.",
               "Die Aufnahme bleibt auf dem Handy. Die Startseite zeigt dann „1 Aufnahme wartet“.",
               "Sobald du die App mit Verbindung wieder öffnest, wird sie gesichert und zum Eintrag. Rückfragen gibt es in diesem Fall keine.",
-              "Übersicht, Traumbilder, Logbuch, Einstellungen und Wochenrückblick brauchen eine Verbindung.",
+              "Tagebuch, Traumbilder, Logbuch, Einstellungen und Wochenrückblick brauchen eine Verbindung.",
             ]}
           />
         </section>

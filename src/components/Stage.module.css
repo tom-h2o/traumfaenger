@@ -9,6 +9,19 @@
   align-items: center;
 }
 
+/* The way to the guide's chapter on a mode's first screen. */
+.how {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin: -0.5rem 0;
+  padding: 0 1rem;
+  color: var(--text-dim);
+  text-decoration: underline;
+  text-decoration-color: var(--glass-edge);
+  text-underline-offset: 0.3em;
+}
+
 .ring {
   display: flex;
   flex-direction: column;

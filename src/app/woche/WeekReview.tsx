@@ -65,10 +65,7 @@ function sentences(text: string, limit = 500): string[] {
 function Review({ week }: { week: Week }) {
   return (
     <section className="glass card stack">
-      <div>
-        <p className="dim small">{range(week.start)}</p>
-        <h2>Wochenrückblick</h2>
-      </div>
+      <h2>{range(week.start)}</h2>
       <p>{week.summary}</p>
       {week.newSigns.length > 0 && (
         <div className="stack" style={{ gap: "0.35rem" }}>
@@ -363,17 +360,14 @@ export function WeekReview() {
 
   return (
     <Sheet>
-      <h1>Deine Woche</h1>
+      <h1>Wochenrückblick</h1>
 
       {phase.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {phase.name === "failed" && <Failed>{phase.message}</Failed>}
 
       {phase.name === "open" && (
         <section className="glass card stack">
-          <div>
-            <p className="dim small">{range(phase.start)}</p>
-            <h2>Wochenrückblick</h2>
-          </div>
+          <h2>{range(phase.start)}</h2>
           <p className="dim">
             Ein kurzes Gespräch von zwei, drei Minuten: Ich fasse deine Träume der Woche zusammen,
             nenne neue und wiederkehrende Traumzeichen und stelle dir eine Frage. Am Ende steht ein
@@ -382,6 +376,9 @@ export function WeekReview() {
           <button className="btn btn-primary btn-wide" onClick={begin}>
             Rückblick beginnen
           </button>
+          <a href="/anleitung#woche" className="btn btn-plain btn-wide">
+            Wie geht das?
+          </a>
         </section>
       )}
 

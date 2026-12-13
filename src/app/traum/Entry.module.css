@@ -1,0 +1,8 @@
+/* An entry that is swiped aside leaves the sheet, not the screen. */
+.turns {
+  overflow-x: clip;
+}
+
+.where {
+  text-align: center;
+}

@@ -57,13 +57,9 @@
   cursor: pointer;
 }
 
-/* The links below the night: side by side on the narrowest phone as well. */
+/* The two links below the night. */
 .links {
-  gap: 0;
+  gap: 0.5rem;
   justify-content: center;
   max-width: 100%;
-}
-
-.links a {
-  padding-inline: 0.7rem;
 }

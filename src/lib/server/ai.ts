@@ -170,7 +170,7 @@ Der Eintrag:
 - klarheit: wie gut der Traum erinnert wird, von 1 (nur ein Bruchstück oder Gefühl) bis 5 (lange, zusammenhängende Handlung mit vielen Einzelheiten). Sagt die Person selbst etwas dazu, gilt das.
 - luzid: true nur, wenn die Person im Traum gemerkt hat, dass sie träumt.
 - bild: die Kernszene des Traums als kurze Bildbeschreibung für eine Zeichnung, ein bis zwei Sätze, höchstens vierzig Wörter. Beschreibe nur, was zu sehen ist: Ort, Gestalten, das Seltsame. Diese Beschreibung verlässt als Einziges das Tagebuch, deshalb enthält sie keine Namen und keine Verwandtschaft ("eine Frau" statt "Mama"), keine Gefühle und keine Angaben zum Zeichenstil.
-- bezug: Du bekommst, falls vorhanden, die Absicht vom Vorabend und Tagesrückblicke der letzten Tage. Hat der Traum erkennbar mit einem davon zu tun, beschreibe das in einem kurzen Satz und nenne den Tag ("Das Gespräch vom Dienstag taucht als Prüfung auf."). Erlebtes zeigt sich oft erst nach einigen Tagen im Traum. Erzwinge keinen Bezug: Gibt es keinen, bleibt das Feld leer.
+- bezug: Du bekommst, falls vorhanden, den Vorsatz vom Vorabend und Tagesrückblicke der letzten Tage. Hat der Traum erkennbar mit einem davon zu tun, beschreibe das in einem kurzen Satz und nenne den Tag ("Das Gespräch vom Dienstag taucht als Prüfung auf."). Erlebtes zeigt sich oft erst nach einigen Tagen im Traum. Erzwinge keinen Bezug: Gibt es keinen, bleibt das Feld leer.
 
 Stichworte sind kurz, höchstens drei Wörter, ohne Komma oder Semikolon, im Singular und ohne Artikel. Kommt etwas nicht vor, bleibt die Liste leer.
 Du bekommst die Stichworte früherer Träume. Passt eines davon auf diesen Traum, verwende es wörtlich wieder, statt eine neue Schreibweise einzuführen ("Mama" bleibt "Mama", nicht "Mutter"). Nur so lassen sich Wiederholungen zählen.`;
@@ -229,7 +229,7 @@ export async function writeEntry(input: {
       clarity: 3,
       lucid: false,
       imagePrompt: "Ein Haus am Meer, in dessen Flur das Wasser steht. Zwei Gestalten sehen zu.",
-      relation: input.days.intention ? "Das Meer passt zu deiner Absicht vom Abend." : "",
+      relation: input.days.intention ? "Das Meer passt zu deinem Vorsatz vom Abend." : "",
     };
   }
 
@@ -300,7 +300,7 @@ Eine Traumdeutung ist Spekulation, und so soll sie sich lesen: als Angebot, nich
 
 So gehst du vor:
 - Bleib nah an dem, was im Traum tatsächlich vorkam, vor allem an den Gefühlen und dem Seltsamen.
-- Wenn du die Absicht vom Vorabend oder Tagesrückblicke bekommst, darfst du Verbindungen vorschlagen, ohne sie zu behaupten.
+- Wenn du den Vorsatz vom Vorabend oder Tagesrückblicke bekommst, darfst du Verbindungen vorschlagen, ohne sie zu behaupten.
 - Keine Sätze aus dem Symbollexikon ("Wasser steht für Gefühle"), die zu jedem Traum passen würden. Keine Diagnosen, keine Ratschläge fürs Leben.
 - Zwei bis drei kurze Absätze in einfachem Deutsch und per Du. Am Ende steht eine offene Frage, mit der die Person selbst weiterdenken kann.
 - Reiner Text ohne Überschriften, Listen oder Hervorhebungen.`;
@@ -441,7 +441,7 @@ function weekText(facts: WeekFacts): string {
       (night) =>
         `${formatDate(night.date)}: Traum erinnert ${night.remembered === null ? "unbekannt" : night.remembered ? "ja" : "nein"}, Nachtübung ${night.exercise || "keine"}${
           night.backAsleepQuickly === null ? "" : `, schnell wieder eingeschlafen ${night.backAsleepQuickly ? "ja" : "nein"}`
-        }${night.intention ? `, Absicht: ${night.intention}` : ""}`,
+        }${night.intention ? `, Vorsatz: ${night.intention}` : ""}`,
     )
     .join("\n");
   return `<traeume anzahl="${facts.dreams.length}" vorwoche="${facts.dreamsBefore}">

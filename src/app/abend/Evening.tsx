@@ -241,7 +241,7 @@ export function Evening() {
     setPhase({ name: "plan", plan });
 
     const lines = [
-      plan.intention && `Dein Satz für heute Nacht: ${plan.intention}`,
+      plan.intention && `Dein Vorsatz für heute Nacht: ${plan.intention}`,
       plan.signs.length > 0 && `Achte heute Nacht auf deine Traumzeichen: ${listed(plan.signs)}.`,
     ].filter((line): line is string => Boolean(line));
     for (const line of lines) {
@@ -318,6 +318,9 @@ export function Evening() {
             und eine kurze Übung. Nach dem Start kannst du die Augen schließen: Du antwortest per
             Stimme, und wenn du nichts mehr sagst, geht es von selbst weiter.
           </p>
+          <a href="/anleitung#abend" className={stage.how}>
+            Wie geht das?
+          </a>
           {alarm && (
             <p className={stage.note}>
               <span className="dim small">Nachtübung geplant?</span>
@@ -400,7 +403,7 @@ export function Evening() {
         <div className={`stack fade-in ${stage.guide}`}>
           {plan.intention ? (
             <>
-              <p className="dim small">Dein Satz für heute Nacht</p>
+              <p className="dim small">Dein Vorsatz für heute Nacht</p>
               <p className={stage.question}>{plan.intention}</p>
             </>
           ) : (

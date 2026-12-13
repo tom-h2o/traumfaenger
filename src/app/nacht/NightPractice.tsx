@@ -198,6 +198,9 @@ export function NightPractice() {
           </p>
         </button>
         <div className={stage.bar}>
+          <a href="/anleitung#nacht" className="btn btn-quiet">
+            Wie geht das?
+          </a>
           <BackLink className="btn btn-quiet">Schließen</BackLink>
         </div>
       </main>

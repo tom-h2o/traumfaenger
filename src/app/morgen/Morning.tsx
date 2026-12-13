@@ -479,6 +479,9 @@ export function Morning() {
             Bleib liegen und lass die Augen zu. Geh den Traum von hinten nach vorn durch und achte
             darauf, wie er sich angefühlt hat. Auch Bruchstücke zählen.
           </p>
+          <a href="/anleitung#morgen" className={stage.how}>
+            Wie geht das?
+          </a>
           {context.nightNote && (
             <p className={stage.note}>
               <span className="dim small">Heute Nacht notiert</span>
@@ -488,7 +491,7 @@ export function Morning() {
           )}
           {context.intention && (
             <p className={stage.note}>
-              <span className="dim small">Deine Absicht vom Abend</span>
+              <span className="dim small">Dein Vorsatz vom Abend</span>
               <br />
               {context.intention}
             </p>
@@ -601,14 +604,14 @@ export function Morning() {
           {!saved.complete && (
             <p className="dim small">
               Der Eintrag konnte noch nicht ausformuliert werden. Was du erzählt hast, ist vollständig
-              gespeichert. In der Übersicht kannst du ihn später ausformulieren lassen.
+              gespeichert. Im Tagebuch kannst du ihn später ausformulieren lassen.
             </p>
           )}
           {saved.complete && <Interpretation dream={saved.dream} onDream={update} />}
           {context.askBackAsleep && <BackAsleep date={saved.dream.date} />}
         </div>
         <a href="/traeume" className="btn btn-primary btn-wide">
-          Zur Übersicht
+          Zum Tagebuch
         </a>
       </Sheet>
     );

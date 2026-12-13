@@ -223,7 +223,7 @@ export function Logbook() {
   }
 
   return (
-    <Sheet parent="/traeume" parentName="Übersicht">
+    <Sheet parent="/traeume" parentName="Tagebuch">
       <h1>Logbuch</h1>
       <p className="dim">
         Alles, was die App von dir festgehalten hat, Nacht für Nacht. Jeden Punkt kannst du einzeln

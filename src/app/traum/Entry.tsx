@@ -1,37 +1,73 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { DreamCard } from "@/components/DreamCard";
 import { DreamPicture } from "@/components/DreamPicture";
 import { Interpretation } from "@/components/Interpretation";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { goBackTo } from "@/lib/client/back";
-import { forget, keep } from "@/lib/client/kept";
+import { forget, keep, kept } from "@/lib/client/kept";
+import { useSwipeSideways } from "@/lib/client/swipe";
 import { isNightNote, isUnwritten, type Dream } from "@/lib/dream";
 import { Sheet } from "@/components/Sheet";
 import { Failed } from "@/components/Failed";
+import styles from "./Entry.module.css";
 
 type State = { name: "loading" | "missing" | "failed" } | { name: "ready"; dream: Dream };
 
-/** One dream in full, including what was originally said. */
+/** Where an entry is opened from, besides the diary: closing leads back there. */
+const OPENED_FROM = { "/": "", "/logbuch": "Logbuch" };
+
+/**
+ * One dream in full, including what was originally said. A swipe to the side
+ * turns to the next entry of the diary: to the left the older one, to the
+ * right the newer one.
+ */
 export function Entry() {
   const [state, setState] = useState<State>({ name: "loading" });
   const [writing, setWriting] = useState<"" | "busy" | "failed">("");
+  /** The diary, newest first: what there is to turn to. */
+  const [all, setAll] = useState<Dream[]>([]);
+  const pages = useRef<HTMLDivElement>(null);
+
+  const show = (dream: Dream) => {
+    setState({ name: "ready", dream });
+    setAll((list) => list.map((other) => (other.id === dream.id ? dream : other)));
+  };
+
+  /** Shows the dream as it is stored now, unless another one is on the page by then. */
+  const refresh = (id: string) =>
+    getJson<{ dream: Dream }>(`/api/dreams?id=${encodeURIComponent(id || "-")}`).then(({ dream }) => {
+      setState((now) => (now.name === "ready" && now.dream.id !== dream.id ? now : { name: "ready", dream }));
+      setAll((list) => list.map((other) => (other.id === dream.id ? dream : other)));
+    });
 
   useEffect(() => {
     // The ID is read here rather than from the route, so this page stays one
     // static shell that also opens from the offline cache.
     const id = new URLSearchParams(window.location.search).get("id") ?? "";
-    getJson<{ dream: Dream }>(`/api/dreams?id=${encodeURIComponent(id || "-")}`)
-      .then(({ dream }) => setState({ name: "ready", dream }))
-      .catch((error) => {
-        if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
-        setState({ name: error instanceof ApiError && error.status === 404 ? "missing" : "failed" });
-      });
+    // The diary as it was last shown: the entry is there at once, and so are its neighbours.
+    const list = kept<{ dreams: Dream[] }>("traeume")?.dreams ?? [];
+    const known = list.find((dream) => dream.id === id);
+    /* The device's memory is only known after loading: the page shell holds no dreams. */
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setAll(list);
+    if (known) setState({ name: "ready", dream: known });
+    /* eslint-enable react-hooks/set-state-in-effect */
+    refresh(id).catch((error) => {
+      if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+      if (error instanceof ApiError && error.status === 404) return setState({ name: "missing" });
+      // What the diary last showed is better than nothing.
+      if (!known) setState({ name: "failed" });
+    });
+    // Opened from somewhere else than the diary: the neighbours are an extra.
+    if (!known) {
+      getJson<{ dreams: Dream[] }>("/api/dreams")
+        .then(({ dreams }) => setAll(dreams))
+        .catch(() => undefined);
+    }
   }, []);
-
-  const show = (dream: Dream) => setState({ name: "ready", dream });
 
   async function write(id: string) {
     setWriting("busy");
@@ -55,16 +91,36 @@ export function Entry() {
 
   const dream = state.name === "ready" ? state.dream : null;
   const note = dream ? isNightNote(dream) : false;
+  const at = dream ? all.findIndex((other) => other.id === dream.id) : -1;
+  /** The entry one step on: 1 is the older one, -1 the newer one. */
+  const beside = (step: 1 | -1) => (at < 0 ? undefined : all[at + step]);
+
+  useSwipeSideways(
+    pages,
+    (step) => Boolean(beside(step)),
+    (step) => {
+      const next = beside(step);
+      if (!next) return;
+      // The address follows, so that a reload shows the same entry; it is no step in the history.
+      window.history.replaceState(window.history.state, "", `/traum?id=${next.id}`);
+      setWriting("");
+      setState({ name: "ready", dream: next });
+      window.scrollTo(0, 0);
+      void refresh(next.id).catch(() => undefined);
+    },
+  );
 
   return (
-    <Sheet parent="/traeume" parentName="Übersicht">
+    <Sheet parent="/traeume" parentName="Tagebuch" from={OPENED_FROM} className={styles.turns}>
       <h1 className="sr-only">Traum</h1>
       {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "missing" && <p className="dim">Dieser Traum wurde nicht gefunden.</p>}
       {state.name === "failed" && <Failed>Der Traum konnte nicht geladen werden.</Failed>}
 
       {dream && (
-        <>
+        <div ref={pages} className="stack">
+          {/* Whatever was open or half done belongs to the entry that was on the page. */}
+          <Fragment key={dream.id}>
           <DreamCard
             dream={dream}
             picture={note ? undefined : <DreamPicture dream={dream} controls onDream={show} />}
@@ -115,7 +171,14 @@ export function Entry() {
             label={note ? "Nachtnotiz löschen" : "Eintrag löschen"}
             onDelete={() => remove(dream.id, note ? "Nachtnotiz" : `„${dream.title || "Traum"}“`)}
           />
-        </>
+
+          {all.length > 1 && at >= 0 && (
+            <p className={`dim small ${styles.where}`}>
+              Eintrag {all.length - at} von {all.length} · Seitwärts wischen blättert
+            </p>
+          )}
+          </Fragment>
+        </div>
       )}
     </Sheet>
   );

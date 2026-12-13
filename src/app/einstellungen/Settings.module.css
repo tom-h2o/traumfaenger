@@ -45,3 +45,27 @@
 .tempo label {
   grid-column: 1 / -1;
 }
+
+/* The way into the guide: a row of its own, above everything that is set here. */
+.guide {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 3.5rem;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius, 1.25rem);
+  border: 1px solid var(--glass-edge);
+  color: var(--text);
+}
+
+.guide > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.guide svg {
+  flex: none;
+  color: var(--text-dim);
+}

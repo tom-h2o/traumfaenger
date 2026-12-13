@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useHomeAfterAway } from "@/lib/client/away";
-import { goBackTo } from "@/lib/client/back";
+import { goBackTo, openedFrom } from "@/lib/client/back";
 import { usePullDown } from "@/lib/client/pull";
 
 /** How long the surface takes to slide away before the next page opens, in milliseconds. */
@@ -13,11 +13,14 @@ const SLIDE_MS = 240;
  * a grabber, and closes by being pulled down from the top or with the one
  * button pinned at the bottom. Closing leads one level up: to the start
  * screen, or to `parent` when the view was opened from another view. It goes
- * back there, so that the closed view is not a step in the history.
+ * back there, so that the closed view is not a step in the history. A view
+ * that is reached from several places names them in `from` and then closes
+ * to the one it was opened from.
  */
 export function Sheet({
   parent = "/",
   parentName,
+  from,
   className = "",
   theme,
   children,
@@ -26,6 +29,8 @@ export function Sheet({
   parent?: string;
   /** Named when closing leads to another view and not to the start screen. */
   parentName?: string;
+  /** Other views this one is opened from, each with its name: closing leads back to that one. */
+  from?: Record<string, string>;
   className?: string;
   theme?: string;
   children: ReactNode;
@@ -33,6 +38,16 @@ export function Sheet({
   const surface = useRef<HTMLElement>(null);
   const exit = useRef<HTMLAnchorElement>(null);
   const closing = useRef(false);
+  const [via, setVia] = useState<{ path: string; name: string } | null>(null);
+  const to = via?.path ?? parent;
+  const toName = via ? via.name : parentName;
+
+  useEffect(() => {
+    const path = from && Object.keys(from).find(openedFrom);
+    // Where the view was opened from is only known in the browser.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (from && path) setVia({ path, name: from[path] });
+  }, [from]);
 
   const close = useCallback(() => {
     if (closing.current) return;
@@ -44,8 +59,8 @@ export function Sheet({
       node.style.transform = "translateY(100dvh)";
       if (exit.current) exit.current.style.opacity = "0";
     }
-    window.setTimeout(() => goBackTo(parent), calm ? 0 : SLIDE_MS - 30);
-  }, [parent]);
+    window.setTimeout(() => goBackTo(to), calm ? 0 : SLIDE_MS - 30);
+  }, [to]);
 
   usePullDown(surface, close);
   useHomeAfterAway();
@@ -94,7 +109,7 @@ export function Sheet({
       </main>
       <a
         ref={exit}
-        href={parent}
+        href={to}
         className="exit"
         data-theme={theme}
         onClick={(event) => {
@@ -104,12 +119,12 @@ export function Sheet({
           close();
         }}
       >
-        {parentName ? (
+        {toName ? (
           <>
             <svg viewBox="0 0 8 14" width="8" height="14" aria-hidden="true">
               <path d="M7 1L1 7l6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            {parentName}
+            {toName}
           </>
         ) : (
           "Schließen"

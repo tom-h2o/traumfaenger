@@ -12,7 +12,8 @@ const POLLS = 30;
 /**
  * The sketch that belongs to a dream. It is drawn after saving, so this waits
  * for it and shows it as soon as it exists. With `controls`, a button draws
- * one, or another version.
+ * one, or another version. A new version takes the place of the old one for
+ * good, so that takes two taps: one to ask, one to confirm.
  */
 export function DreamPicture({
   dream,
@@ -31,6 +32,7 @@ export function DreamPicture({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [large, setLarge] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   useEffect(() => {
     if (!waiting) return;
@@ -80,9 +82,27 @@ export function DreamPicture({
       )}
       {controls && (
         <figcaption className={styles.controls}>
-          <button className="btn btn-quiet" onClick={draw} disabled={busy || waiting}>
-            {busy ? "Zeichne …" : path ? "Neues Bild" : "Bild zeichnen"}
-          </button>
+          {asking && path && !busy ? (
+            <>
+              <span className={`small dim ${styles.question}`}>Das jetzige Bild ersetzen? Es ist danach weg.</span>
+              <button className="btn btn-quiet" onClick={() => setAsking(false)} autoFocus>
+                Abbrechen
+              </button>
+              <button
+                className="btn btn-quiet"
+                onClick={() => {
+                  setAsking(false);
+                  void draw();
+                }}
+              >
+                Ja, neu zeichnen
+              </button>
+            </>
+          ) : (
+            <button className="btn btn-quiet" onClick={path ? () => setAsking(true) : draw} disabled={busy || waiting}>
+              {busy ? "Zeichne …" : path ? "Neues Bild" : "Bild zeichnen"}
+            </button>
+          )}
           {failed && (
             <span className="small error" role="alert">
               Das hat gerade nicht geklappt.
