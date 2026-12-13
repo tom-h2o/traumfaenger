@@ -1,3 +1,5 @@
+import { forget } from "./kept";
+
 /** A failed call to our own API. `status` is 0 when the server was not reached. */
 export class ApiError extends Error {
   constructor(
@@ -81,6 +83,8 @@ export const postAudio = <T>(path: string, audio: Blob) =>
 
 /** Sends the visitor to the sign-in page and back here afterwards. */
 export function goToSignIn() {
+  // Signed out: nothing of the diary stays behind on this device.
+  forget();
   const back = window.location.pathname + window.location.search;
   // A full page load on purpose: pages are opened from the offline cache.
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination

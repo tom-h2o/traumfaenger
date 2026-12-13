@@ -306,7 +306,7 @@ export function WeekReview() {
         </a>
       </header>
 
-      {phase.name === "loading" && <p className="dim" role="status">Lädt …</p>}
+      {phase.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {phase.name === "failed" && <p className="error" role="alert">{phase.message}</p>}
 
       {phase.name === "open" && (

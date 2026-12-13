@@ -386,6 +386,17 @@ input[type="range"] {
   animation: fade-in 0.6s var(--ease) both;
 }
 
+/* "Lädt …" shows only when loading really takes a moment, so a quick page does not flicker. */
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.loading {
+  animation: appear 0.3s 0.45s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -6,8 +6,19 @@
   margin-top: 0.75rem;
 }
 
+.pieces {
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-edge);
+  background: var(--glass);
+}
+
 .item {
   gap: 0.5rem;
+  padding: 1rem 1.1rem 0.6rem;
+}
+
+.item + .item {
+  border-top: 1px solid var(--glass-edge);
 }
 
 .kind {
@@ -43,5 +54,5 @@
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem;
-  margin: 0 -1rem -0.5rem;
+  margin: 0 -1rem;
 }

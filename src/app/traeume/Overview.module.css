@@ -1,9 +1,81 @@
+/* Ways to the neighbouring views: outlined, so they read as doors and not as text. */
+.more {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.door {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  border: 1px solid var(--glass-edge);
+  color: var(--text);
+  font-size: 0.9375rem;
+}
+
+.door:active {
+  transform: scale(0.98);
+}
+
+/* --- The numbers, folded into one line ------------------------------------ */
+
+.numbers {
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-edge);
+  background: var(--glass);
+}
+
+.numbers summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.75rem 1.25rem 0.75rem 1.1rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.numbers summary::-webkit-details-marker {
+  display: none;
+}
+
+.lead {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.numbers summary::after {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 1.5px solid var(--text-faint);
+  border-bottom: 1.5px solid var(--text-faint);
+  transform: translateY(-0.15rem) rotate(45deg);
+  transition: transform 0.2s var(--ease);
+}
+
+.numbers[open] summary::after {
+  transform: translateY(0.15rem) rotate(-135deg);
+}
+
+.numbers > div {
+  padding: 0.25rem 1.1rem 1.1rem;
+}
+
 .count {
   font-family: var(--font-title), Georgia, serif;
-  font-size: 2.5rem;
+  font-size: 1.6rem;
+  font-weight: 500;
   line-height: 1;
   color: var(--amber);
   font-variant-numeric: lining-nums;
+  margin: 0 0.15rem;
 }
 
 .weeks {
@@ -33,6 +105,11 @@
   background: var(--amber);
 }
 
+.sign {
+  min-height: 2.75rem;
+  padding: 0.4rem 0.9rem;
+}
+
 .times {
   margin-left: 0.35rem;
   opacity: 0.7;
@@ -51,8 +128,105 @@
   box-shadow: 0 0 calc(var(--shine, 0) * 8px) calc(var(--shine, 0) * 1px) rgba(232, 184, 107, 0.7);
 }
 
-.more {
+/* --- The dreams, row by row ------------------------------------------------ */
+
+.monthGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.month {
+  margin-top: 0.75rem;
+  font-size: 1.25rem;
+  color: var(--text-dim);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-edge);
+  background: var(--glass);
+  overflow: hidden;
+}
+
+.list li + li {
+  border-top: 1px solid var(--glass-edge);
+}
+
+.row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 4.75rem;
+  padding: 0.7rem 0.9rem;
+  color: var(--text);
+}
+
+.row:active {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.thumb {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--glass-edge);
+  object-fit: cover;
+  background: var(--night);
+}
+
+/* No picture: a bead of the thread stands in. A whispered note is a hollow one. */
+.bead {
+  justify-self: center;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--amber);
+  opacity: 0.75;
+}
+
+.bead[data-note] {
+  background: none;
+  border: 1.5px solid var(--amber);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  font-variant-numeric: lining-nums;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.summary {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.lucid {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #1b1405;
+  font-weight: 600;
+}
+
+.chevron {
+  color: var(--text-faint);
 }

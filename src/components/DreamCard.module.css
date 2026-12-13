@@ -5,10 +5,6 @@
   text-align: left;
 }
 
-.card h2 a {
-  color: var(--text);
-}
-
 .group {
   display: flex;
   flex-direction: column;
@@ -32,33 +28,4 @@
 
 .clarityRest {
   color: var(--text-faint);
-}
-
-.header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.thumbButton {
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: zoom-in;
-}
-
-.thumbButton .thumb {
-  display: block;
-}
-
-.thumb {
-  flex: none;
-  width: 4.5rem;
-  height: 4.5rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--glass-edge);
-  object-fit: cover;
-  background: var(--night);
 }

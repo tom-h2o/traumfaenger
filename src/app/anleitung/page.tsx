@@ -234,14 +234,14 @@ export default function Page() {
           <h2>Übersicht und Einträge</h2>
           <List
             items={[
-              "Oben siehst du, wie viele Träume du pro Woche festgehalten hast und in wie vielen Nächten du dich erinnert hast.",
-              "„Deine Traumzeichen“ sind Personen, Orte und Seltsames, die in den letzten 30 Tagen mehrfach vorkamen. Je öfter, desto heller der Stern.",
-              "Tippst du ein Stichwort an, zeigt die Liste nur die Träume dazu.",
-              "Ein Tipp auf den Titel öffnet den Eintrag: mit Skizze, Deutung und dem, was du wörtlich erzählt hast. Dort kannst du auch ein neues Bild zeichnen lassen.",
+              "Die Übersicht ist dein Tagebuch: jeder Traum als eine Zeile, der neueste oben, nach Monaten geordnet. Ein Tipp auf eine Zeile öffnet den Eintrag: mit Skizze, Deutung und dem, was du wörtlich erzählt hast. Dort kannst du auch ein neues Bild zeichnen lassen.",
+              "Mit „Suchen“ findest du einen Traum über ein Wort aus Titel, Text oder Stichworten.",
+              "Die Zeile „Diese Woche“ klappt die Zahlen auf: wie viele Träume du pro Woche festgehalten hast und in wie vielen Nächten du dich erinnert hast. Darunter stehen deine Traumzeichen: Personen, Orte und Seltsames, die in den letzten 30 Tagen mehrfach vorkamen. Je öfter, desto heller der Stern. Tippst du eines an, zeigt die Liste nur die Träume dazu.",
+              "Kommst du aus einem Eintrag zurück, steht die Liste dort, wo du sie verlassen hast.",
               "Steht bei einem Eintrag „Noch nicht ausformuliert“, konnte die App ihn beim Speichern nicht schreiben. Ein Tipp holt das nach, verloren ist nichts.",
-              "Ein Tipp auf ein Traumbild zeigt es groß, im Eintrag ebenso wie auf dem kleinen Bild in der Liste. In der Großansicht blätterst du durch Wischen oder mit den Pfeilen zum nächsten Bild.",
+              "Ein Tipp auf ein Traumbild im Eintrag oder unter „Traumbilder“ zeigt es groß. In der Großansicht blätterst du durch Wischen oder mit den Pfeilen zum nächsten Bild.",
               "„Traumbilder“ (oben in der Übersicht) zeigt alle Bilder auf einen Blick.",
-              "Das Logbuch (oben in der Übersicht) zeigt Nacht für Nacht alles, was die App festgehalten hat: Abend, Nachtnotizen, Nachtübung, Träume und Wochenrückblicke. Jeden Punkt kannst du dort einzeln löschen.",
+              "Das Logbuch (oben in der Übersicht) zeigt Nacht für Nacht alles, was die App festgehalten hat: Träume, Nachtübung, Nachtnotizen, Abend und Wochenrückblicke. Das Neueste steht oben, auch innerhalb einer Nacht: erst der Traum vom Morgen, darunter, was davor war. Jeden Punkt kannst du dort einzeln löschen.",
               "Löschen ist endgültig und gilt auch für das Google Sheet. Bei einem Traum verschwindet das Bild mit. Einen Eintrag kannst du auch ganz unten in seiner Ansicht löschen.",
             ]}
           />

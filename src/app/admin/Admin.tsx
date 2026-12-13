@@ -93,7 +93,7 @@ function Clips() {
     return (
       <section className="glass card stack">
         <h2>Feste Audiotexte</h2>
-        {error ? <p className="error" role="alert">{error}</p> : <p className="dim" role="status">Lädt …</p>}
+        {error ? <p className="error" role="alert">{error}</p> : <p className="dim loading" role="status">Lädt …</p>}
       </section>
     );
   }
@@ -217,7 +217,7 @@ function UsageCard() {
     <section className="glass card stack">
       <h2>Verbrauch</h2>
       {failed && <p className="error">Der Verbrauch konnte nicht geladen werden.</p>}
-      {!usage && !failed && <p className="dim" role="status">Lädt …</p>}
+      {!usage && !failed && <p className="dim loading" role="status">Lädt …</p>}
       {usage && (
         <>
           <p className="dim small">Was die App im {month} selbst gezählt hat.</p>
@@ -340,7 +340,7 @@ function Passkeys() {
   return (
     <section className="glass card stack">
       <h2>Passkeys</h2>
-      {!passkeys && !error && <p className="dim" role="status">Lädt …</p>}
+      {!passkeys && !error && <p className="dim loading" role="status">Lädt …</p>}
       {passkeys?.map((passkey, index) => (
         <div key={passkey.id} className="row spread">
           <span>

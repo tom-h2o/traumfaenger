@@ -1,5 +1,6 @@
 import type { Dream, FollowUp } from "@/lib/dream";
 import { ApiError, postAudio, postJson } from "./api";
+import { forget } from "./kept";
 import { queued, removeDream, type QueuedRecording, type RecordingSource } from "./queue";
 
 /** What a recording holds, so the speech recognition knows what to expect. */
@@ -32,6 +33,8 @@ export async function saveDream(input: {
   source?: "morgen" | "nacht";
 }): Promise<SavedDream> {
   const saved = await postJson<SavedDream>("/api/dreams", input, { slow: true });
+  // The list of dreams kept on this device is out of date now.
+  forget("traeume");
   await removeDream(input.id);
   return saved;
 }
@@ -39,6 +42,7 @@ export async function saveDream(input: {
 /** Stores a few whispered words for the morning and clears their recordings. */
 export async function saveNightNote(input: { id: string; date: string; text: string }): Promise<void> {
   await postJson("/api/night-notes", input);
+  forget("traeume");
   await removeDream(input.id);
 }
 

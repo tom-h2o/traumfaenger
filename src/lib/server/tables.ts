@@ -1,6 +1,6 @@
 import "server-only";
 import { JWT } from "google-auth-library";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ConfigError, isProduction } from "./env";
 
@@ -198,7 +198,9 @@ function changeLocal(change: (data: LocalData) => void): Promise<void> {
     const data = await loadLocal();
     change(data);
     await mkdir(path.dirname(localFile), { recursive: true });
-    await writeFile(localFile, JSON.stringify(data, null, 2));
+    // Written beside the file and moved into place, so a read never meets half a file.
+    await writeFile(`${localFile}.neu`, JSON.stringify(data, null, 2));
+    await rename(`${localFile}.neu`, localFile);
   });
   localChanges = done.catch(() => undefined);
   return done;

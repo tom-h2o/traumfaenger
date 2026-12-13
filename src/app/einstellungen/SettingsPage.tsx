@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { loadSpeech, play, unlockAudio, type Playback } from "@/lib/client/audio";
+import { forget } from "@/lib/client/kept";
 import { cachedSettings, fetchSettings, storeSettings, storeSettingsOnLeaving } from "@/lib/client/settings";
 import {
   MODE_NAMES,
@@ -101,6 +102,7 @@ export function SettingsPage() {
 
   async function signOut() {
     await postJson("/api/auth/logout").catch(() => undefined);
+    forget();
     // A full page load on purpose: pages are opened from the offline cache.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/anmelden");
@@ -109,7 +111,7 @@ export function SettingsPage() {
   if (!settings) {
     return (
       <main className="page">
-        <p className="dim" role="status">Lädt …</p>
+        <p className="dim loading" role="status">Lädt …</p>
       </main>
     );
   }

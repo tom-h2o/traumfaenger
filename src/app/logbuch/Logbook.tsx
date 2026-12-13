@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ApiError, deleteJson, getJson, goToSignIn } from "@/lib/client/api";
+import { forget } from "@/lib/client/kept";
 import { formatDate, isNightNote, localDate, shiftDate, type Dream, type Night, type Week } from "@/lib/dream";
 import styles from "./Logbook.module.css";
 
@@ -16,8 +17,13 @@ type Item = {
   key: string;
   /** The night it belongs to, named by the date of its morning. */
   date: string;
-  /** Its place within the night: evening first, the morning's dream last. */
+  /**
+   * Its place within the night: the evening earliest, the morning's dream
+   * late. Shown the other way round, newest first, like the nights themselves.
+   */
   order: number;
+  /** The week's review is not part of a night and stands by itself. */
+  week?: boolean;
   kind: string;
   /** When it was stored, if the app knows. */
   time: string;
@@ -117,6 +123,7 @@ function itemsOf({ dreams, nights, weeks }: Data): Item[] {
       // Held on a Sunday as a rule; without a time, the week's last day stands in.
       date: Number.isNaN(created.getTime()) ? shiftDate(week.start, 6) : localDate(created),
       order: 5,
+      week: true,
       kind: "Wochenrückblick",
       time: week.createdAt,
       title: `Woche ab ${formatDate(week.start)}`,
@@ -131,8 +138,27 @@ function itemsOf({ dreams, nights, weeks }: Data): Item[] {
   }
 
   return items.sort(
-    (a, b) => b.date.localeCompare(a.date) || a.order - b.order || a.time.localeCompare(b.time),
+    (a, b) => b.date.localeCompare(a.date) || b.order - a.order || b.time.localeCompare(a.time),
   );
+}
+
+/** What stands under one heading: a night with all that belongs to it, or a week's review. */
+type Group = { key: string; heading: string; items: Item[] };
+
+function groupsOf(items: Item[]): Group[] {
+  const groups = new Map<string, Group>();
+  // Sorted newest first already, and a review comes after the night of its day.
+  for (const item of items) {
+    const key = item.week ? item.key : item.date;
+    const group = groups.get(key) ?? {
+      key,
+      heading: item.week ? "Wochenrückblick" : `Nacht zum ${formatDate(item.date)}`,
+      items: [],
+    };
+    group.items.push(item);
+    groups.set(key, group);
+  }
+  return [...groups.values()];
 }
 
 function clock(time: string): string {
@@ -169,12 +195,7 @@ export function Logbook() {
       });
   }, []);
 
-  const nights = useMemo(() => {
-    if (state.name !== "ready") return [];
-    const byNight = new Map<string, Item[]>();
-    for (const item of itemsOf(state.data)) byNight.set(item.date, [...(byNight.get(item.date) ?? []), item]);
-    return [...byNight.entries()];
-  }, [state]);
+  const groups = useMemo(() => (state.name === "ready" ? groupsOf(itemsOf(state.data)) : []), [state]);
 
   // One deletion at a time, even when two are confirmed in quick succession.
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -185,6 +206,8 @@ export function Logbook() {
         // Already gone, for instance deleted on another device: nothing left to do.
         if (!(error instanceof ApiError && error.status === 404)) throw error;
       });
+      // The list of dreams kept on this device is out of date now.
+      forget("traeume");
       // Read afresh: deleting a dream can change what is noted about its night.
       const data = await fetchAll();
       setState({ name: "ready", data });
@@ -206,49 +229,52 @@ export function Logbook() {
         löschen; das lässt sich nicht rückgängig machen.
       </p>
 
-      {state.name === "loading" && <p className="dim" role="status">Lädt …</p>}
+      {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "failed" && <p className="error" role="alert">{state.message}</p>}
-      {state.name === "ready" && nights.length === 0 && (
+      {state.name === "ready" && groups.length === 0 && (
         <section className="glass card stack">
           <h2>Noch nichts festgehalten</h2>
           <p className="dim">Sobald du etwas erzählst oder notierst, erscheint es hier.</p>
         </section>
       )}
 
-      {nights.map(([date, items]) => (
-        <section key={date} className={`stack ${styles.night}`}>
-          <h2>Nacht zum {formatDate(date)}</h2>
-          {items.map((item) => (
-            <article key={item.key} className={`glass card stack ${styles.item}`}>
-              <p className="row spread">
-                <span className={styles.kind}>{item.kind}</span>
-                <span className="dim small">{clock(item.time)}</span>
-              </p>
-              {item.title && <p className={styles.title}>{item.title}</p>}
-              {item.lines.map((line) => (
-                <p key={`${line.label}:${line.text}`} className={styles.text}>
-                  {line.label && <span className="dim">{line.label}: </span>}
-                  {line.text}
+      {groups.map((group) => (
+        <section key={group.key} className={`stack ${styles.night}`}>
+          <h2>{group.heading}</h2>
+          {/* One surface for the whole night: what belongs together is not boxed apart. */}
+          <div className={styles.pieces}>
+            {group.items.map((item) => (
+              <article key={item.key} className={`stack ${styles.item}`}>
+                <p className="row spread">
+                  <span className={styles.kind}>{item.kind}</span>
+                  <span className="dim small">{clock(item.time)}</span>
                 </p>
-              ))}
-              {item.said && (
-                <details className={styles.said}>
-                  <summary>Was du erzählt hast</summary>
-                  <p className={`dim ${styles.text}`}>{item.said}</p>
-                </details>
-              )}
-              <div className={`row ${styles.foot}`}>
-                {item.href ? (
-                  <a href={item.href} className="btn btn-quiet">
-                    Eintrag öffnen
-                  </a>
-                ) : (
-                  <span />
+                {item.title && <p className={styles.title}>{item.title}</p>}
+                {item.lines.map((line) => (
+                  <p key={`${line.label}:${line.text}`} className={styles.text}>
+                    {line.label && <span className="dim">{line.label}: </span>}
+                    {line.text}
+                  </p>
+                ))}
+                {item.said && (
+                  <details className={styles.said}>
+                    <summary>Was du erzählt hast</summary>
+                    <p className={`dim ${styles.text}`}>{item.said}</p>
+                  </details>
                 )}
-                <DeleteButton onDelete={() => remove(item)} />
-              </div>
-            </article>
-          ))}
+                <div className={`row ${styles.foot}`}>
+                  {item.href ? (
+                    <a href={item.href} className="btn btn-quiet">
+                      Eintrag öffnen
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+                  <DeleteButton onDelete={() => remove(item)} />
+                </div>
+              </article>
+            ))}
+          </div>
         </section>
       ))}
     </main>

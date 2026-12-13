@@ -40,7 +40,7 @@ export function Gallery() {
         </a>
       </header>
 
-      {state.name === "loading" && <p className="dim" role="status">Lädt …</p>}
+      {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "failed" && <p className="error" role="alert">{state.message}</p>}
 
       {state.name === "ready" && pictures.length === 0 && (

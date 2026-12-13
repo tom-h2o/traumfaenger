@@ -6,6 +6,7 @@ import { DreamPicture } from "@/components/DreamPicture";
 import { Interpretation } from "@/components/Interpretation";
 import { DeleteButton } from "@/components/DeleteButton";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { forget } from "@/lib/client/kept";
 import { isNightNote, isUnwritten, type Dream } from "@/lib/dream";
 
 type State = { name: "loading" | "missing" | "failed" } | { name: "ready"; dream: Dream };
@@ -44,6 +45,7 @@ export function Entry() {
       // Already gone: nothing left to do.
       if (!(error instanceof ApiError && error.status === 404)) throw error;
     });
+    forget("traeume");
     // A full page load on purpose: pages are opened from the offline cache.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign("/traeume");
@@ -60,7 +62,7 @@ export function Entry() {
         </a>
       </header>
 
-      {state.name === "loading" && <p className="dim" role="status">Lädt …</p>}
+      {state.name === "loading" && <p className="dim loading" role="status">Lädt …</p>}
       {state.name === "missing" && <p className="dim">Dieser Traum wurde nicht gefunden.</p>}
       {state.name === "failed" && <p className="error" role="alert">Der Traum konnte nicht geladen werden.</p>}
 
