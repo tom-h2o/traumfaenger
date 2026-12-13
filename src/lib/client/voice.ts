@@ -1,7 +1,7 @@
 import { clip as clipText, readingSeconds, type Step } from "@/lib/clips";
 import { VOLUME, type Mode, type Settings } from "@/lib/settings";
 import { getJson } from "./api";
-import { loadClip, loadSpeech, play, wakeAudio, type Playback } from "./audio";
+import { loadClip, loadKeptClip, loadSpeech, play, wakeAudio, type Playback } from "./audio";
 
 type Overview = { clips: { id: string; version: string }[] };
 
@@ -70,7 +70,9 @@ export function openVoice(mode: Mode, settings: Settings, clips: string[]): Voic
 
   return {
     enabled: true,
-    clip: async (id, volume = 1, patience = PATIENCE_MS) => heard(await within(buffer(id), patience), volume),
+    clip: async (id, volume = 1, patience = PATIENCE_MS) =>
+      // Not there in time, say because it is still being generated: the device's older copy will do.
+      heard((await within(buffer(id), patience)) ?? (await loadKeptClip(id)), volume),
     text: async (text, volume = 1, patience = PATIENCE_MS) =>
       heard(await within(loadSpeech(text, { mode }), patience), volume),
   };

@@ -9,11 +9,12 @@ import { Interpretation } from "@/components/Interpretation";
 import { Logo } from "@/components/Logo";
 import stage from "@/components/Stage.module.css";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
-import { audioMode, chime, unlockAudio } from "@/lib/client/audio";
-import { saveDream, transcribeAll, type SavedDream } from "@/lib/client/dreams";
+import { audioMode, chime, keepClipsReady, unlockAudio } from "@/lib/client/audio";
+import { useAwake } from "@/lib/client/awake";
+import { saveDream, transcribe, type SavedDream } from "@/lib/client/dreams";
 import { enqueue, removeDream } from "@/lib/client/queue";
-import { whenQuiet } from "@/lib/client/quiet";
-import { keepAwake, Recorder, recordingSupported } from "@/lib/client/recorder";
+import { whenQuiet, type Verdict } from "@/lib/client/quiet";
+import { Recorder, recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings, currentSettings } from "@/lib/client/settings";
 import { openVoice, type Voice } from "@/lib/client/voice";
 import { clip } from "@/lib/clips";
@@ -36,13 +37,23 @@ type Phase =
   | { name: "blocked"; message: string };
 
 /**
- * When the telling counts as finished without a tap. Remembering a dream takes
- * long pauses, so the silence has to last, and a rustle of the blanket must
- * not pass for the beginning of the story.
+ * When the telling counts as finished without a tap, in seconds. Remembering a
+ * dream takes long pauses, so the silence has to last. The watch for silence
+ * only goes by loudness; before anything ends, the recording is checked for
+ * words (see `advance`).
+ *
+ * `unheard`: with no clear speech noticed for this long, the words are checked anyway.
+ * `restless`: the same when the sound never settles, as with snoring in the room.
+ * `checking`: how often they are checked once the watch has proved deaf.
+ * `limit`: then it ends in any case, so the microphone never stays open for hours.
  */
-const TELLING = { quiet: 15, unheard: 180, limit: 3600, heard: 2 };
+const TELLING = { quiet: 15, unheard: 60, restless: 60, limit: 1200, heard: 1.5, checking: 30 };
 /** An answer to a question is shorter, and so is the wait after it. */
-const ANSWERING = { quiet: 6, unheard: 30, limit: 600 };
+const ANSWERING = { quiet: 6, unheard: 40, restless: 30, limit: 180, heard: 1, checking: 12 };
+/** Fewer words than this, where the watch noticed no speech, may be a mishearing. */
+const CLEAR_WORDS = 3;
+
+const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /** What the night left for the morning. */
 type Context = { nightNote: string; intention: string; askBackAsleep: boolean };
@@ -61,12 +72,39 @@ type Session = {
   stored: Promise<unknown>;
   transcript: string;
   followUps: FollowUp[];
-  release: () => void;
   /** Cuts short what the app is saying, while it speaks. */
   hush: (() => void) | null;
   /** Calls off the watch for silence, while the app listens. */
   unwatch: (() => void) | null;
+  /** What each piece says, looked up once. */
+  texts: Map<Blob, Promise<string>>;
+  /** How many of the pieces have been checked for words already. */
+  checked: number;
+  /** When listening began, in milliseconds. */
+  since: number;
+  /** Counts up whenever a tap or a pause takes over, so a check in flight steps back. */
+  turn: number;
+  /** True from the moment listening has ended until it starts again. */
+  busy: boolean;
+  /** The watch for silence noticed nothing although words were spoken. */
+  deaf: boolean;
 };
+
+/** What the given pieces say, in order. Each piece is sent for recognition only once. */
+async function textOf(current: Session, pieces: Blob[]): Promise<string> {
+  const texts: string[] = [];
+  for (const piece of pieces) {
+    let text = current.texts.get(piece);
+    if (!text) {
+      text = transcribe(piece);
+      current.texts.set(piece, text);
+      // A failed lookup may be tried again.
+      text.catch(() => current.texts.delete(piece));
+    }
+    texts.push(await text);
+  }
+  return texts.filter(Boolean).join(" ");
+}
 
 export function Morning() {
   const [phase, setPhase] = useState<Phase>({ name: "intro" });
@@ -81,6 +119,7 @@ export function Morning() {
     contextRef.current = context;
   }, [context]);
   const [level] = useState(() => () => session.current?.recorder.level() ?? 0);
+  const awake = useAwake();
 
   // What the night left behind. Without a connection the morning works without it.
   useEffect(() => {
@@ -90,11 +129,38 @@ export function Morning() {
         if (error instanceof ApiError && error.unauthenticated) goToSignIn();
       });
     // Keep the settings fresh on this device; they decide whether the morning speaks.
-    void currentSettings();
+    // The announcement must be there the moment recording starts, so fetch it now.
+    void currentSettings()
+      .then((settings) => {
+        if (settings.speech.morgen && settings.briefing) return keepClipsReady(["morgenansage"]);
+      })
+      .catch(() => undefined);
   }, []);
+
+  /**
+   * Watches for the end of the telling, so that nobody has to open their eyes.
+   * Its verdict is only a guess; `advance` checks it against the words.
+   */
+  function watch(current: Session, question: string | null) {
+    const base = question === null ? TELLING : ANSWERING;
+    const listened = (Date.now() - current.since) / 1000;
+    current.unwatch?.();
+    current.unwatch = whenQuiet(
+      () => current.recorder.level(),
+      {
+        ...base,
+        unheard: current.deaf ? base.checking : base.unheard,
+        limit: Math.max(1, base.limit - listened),
+      },
+      (verdict) => void advance(false, verdict),
+    );
+  }
 
   function record(current: Session, question: string | null) {
     current.pieces = [];
+    current.checked = 0;
+    current.since = Date.now();
+    current.busy = false;
     current.recorder.start((audio) => {
       current.pieces.push(audio);
       current.stored = current.stored.then(() =>
@@ -108,14 +174,7 @@ export function Morning() {
         }),
       );
     });
-    // Nobody has to open their eyes: once the telling is followed by silence, the
-    // morning goes on. What the watch did not hear is still listened to afterwards.
-    current.unwatch?.();
-    current.unwatch = whenQuiet(
-      () => current.recorder.level(),
-      question === null ? TELLING : ANSWERING,
-      () => void advance(false),
-    );
+    watch(current, question);
   }
 
   async function end(current: Session) {
@@ -124,7 +183,7 @@ export function Morning() {
     current.unwatch?.();
     current.unwatch = null;
     await current.recorder.close();
-    current.release();
+    awake.off();
     // With the microphone closed, iOS would mute the closing tone again.
     audioMode("speaker");
   }
@@ -191,11 +250,17 @@ export function Morning() {
       stored: Promise.resolve(),
       transcript: "",
       followUps: [],
-      release: await keepAwake(),
       hush: null,
       unwatch: null,
+      texts: new Map(),
+      checked: 0,
+      since: Date.now(),
+      turn: 0,
+      busy: false,
+      deaf: false,
     };
     session.current = current;
+    awake.on();
     // The announcement must never delay the recording: if it is not there
     // almost at once, the morning starts without it.
     const briefing = settings.briefing ? await current.voice.clip("morgenansage", 1, 2500) : null;
@@ -204,22 +269,75 @@ export function Morning() {
   }
 
   /**
-   * Called when the person signals they have finished speaking. Takes in what
-   * was just said, then either asks the next question or writes the entry.
+   * The watch for silence thinks the person has finished. It only goes by
+   * loudness, so the words decide: recording goes on while what was said so far
+   * is looked at. True when listening should really end.
    */
-  async function advance(finish: boolean) {
+  async function finished(current: Session, question: string | null, verdict: Verdict, mine: () => boolean) {
+    const base = question === null ? TELLING : ANSWERING;
+    let all: string;
+    let fresh: string;
+    try {
+      await current.recorder.cut();
+      const pieces = [...current.pieces];
+      fresh = await textOf(current, pieces.slice(current.checked));
+      all = await textOf(current, pieces);
+      if (!mine()) return false;
+      current.checked = pieces.length;
+    } catch {
+      if (!mine()) return false;
+      // The words cannot be checked right now. Clear speech followed by silence
+      // is taken at its word; anything less keeps listening.
+      if (verdict.reason === "quiet" && verdict.heard) return true;
+      watch(current, question);
+      return false;
+    }
+
+    if (verdict.reason === "unsure" && words(fresh) >= CLEAR_WORDS) {
+      // New words: the person is still telling. Where the watch noticed none
+      // of them, it cannot hear this microphone, and from here on the words
+      // alone decide, looked at every so often.
+      if (!verdict.heard) current.deaf = true;
+      watch(current, question);
+      return false;
+    }
+    const said = verdict.reason === "quiet" ? words(all) > 0 : words(all) >= CLEAR_WORDS;
+    if (said) return true;
+    // Only noise, or nothing yet. The dream may still be on its way; a question
+    // waits its time for an answer and then counts as left open.
+    const listened = (Date.now() - current.since) / 1000;
+    if (question !== null && listened >= base.unheard) return true;
+    watch(current, question);
+    return false;
+  }
+
+  /**
+   * Called when the person has finished speaking: by a tap, or with a `verdict`
+   * when the watch for silence says so. Takes in what was said, then either
+   * asks the next question or writes the entry.
+   */
+  async function advance(finish: boolean, verdict?: Verdict) {
     const current = session.current;
     const now = phaseRef.current;
-    if (!current || now.name !== "listening") return;
     // A tap and the silence may both end the telling; only the first counts.
-    if (!current.unwatch) return;
-    current.unwatch();
+    if (!current || now.name !== "listening" || now.paused || current.busy) return;
+    current.unwatch?.();
     current.unwatch = null;
+    const turn = ++current.turn;
+    const mine = () => session.current === current && current.turn === turn;
 
+    if (verdict && verdict.reason !== "limit") {
+      if (!(await finished(current, now.question, verdict, mine))) return;
+    }
+
+    current.busy = true;
     setPhase({ name: "thinking" });
     try {
       await current.recorder.stop();
-      const text = await transcribeAll(current.pieces);
+      // Nobody tapped, so a tone says that the app has stopped listening. It
+      // comes after the recording has ended and so stays out of it.
+      if (verdict) chime("taken");
+      const text = await textOf(current, current.pieces);
 
       if (now.question === null) {
         if (!text) {
@@ -281,6 +399,7 @@ export function Morning() {
     const before = current.pieces;
     record(current, now.question);
     current.pieces.unshift(...before);
+    current.checked = before.length;
     setPhase({ ...now, paused: false });
   }
 
@@ -293,9 +412,11 @@ export function Morning() {
       if (document.visibilityState !== "hidden" || !current) return;
       // Whatever is being read is cut short; recording then waits in the paused state.
       current.hush?.();
-      if (now.name !== "listening" || now.paused) return;
+      if (now.name !== "listening" || now.paused || current.busy) return;
       current.unwatch?.();
       current.unwatch = null;
+      // A check of the words that is under way steps back.
+      current.turn++;
       void current.recorder.stop();
       setPhase({ ...now, paused: true });
     }
@@ -310,6 +431,8 @@ export function Morning() {
       const current = session.current;
       if (current) void end(current);
     };
+    // Runs once, when the page is left; `end` only uses what stays the same.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (phase.name === "intro") {

@@ -86,6 +86,21 @@ export class Recorder {
     }, SEGMENT_MS);
   }
 
+  /**
+   * Ends the piece in progress and goes straight on recording. Resolves once
+   * that piece has been handed over, so what was said so far can be looked at
+   * while the person may still be speaking.
+   */
+  async cut(): Promise<void> {
+    const recorder = this.recorder;
+    if (!recorder) return;
+    if (this.timer) clearTimeout(this.timer);
+    const handedOver = this.segmentDone;
+    recorder.stop();
+    this.startSegment();
+    await handedOver;
+  }
+
   /** Stops recording and resolves once the last piece has been handed over. */
   async stop(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);

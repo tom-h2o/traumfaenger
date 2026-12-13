@@ -101,6 +101,8 @@ const CHIMES = {
   done: [587, 740, 1175],
   /** Something needs a look at the screen: two notes downwards. */
   problem: [523, 392],
+  /** Heard you, and no longer listening: one soft note. */
+  taken: [698],
 } as const;
 
 const NOTE_SECONDS = 0.16;
@@ -230,6 +232,16 @@ async function clipBytes(id: string, version: string | null): Promise<ArrayBuffe
   return version ? keptClip(id, null) : null;
 }
 
+/**
+ * Whatever copy of a fixed text this device holds, as audio. For when the
+ * current version does not arrive in time: an older wording beats silence.
+ */
+export async function loadKeptClip(id: string): Promise<AudioBuffer | null> {
+  if (!context) return null;
+  const bytes = await keptClip(id, null);
+  return bytes ? decode(bytes) : null;
+}
+
 /** Fetches one of the fixed texts as audio. */
 export async function loadClip(id: string, version: string | null): Promise<AudioBuffer | null> {
   if (!context) return null;
@@ -239,15 +251,17 @@ export async function loadClip(id: string, version: string | null): Promise<Audi
 
 /**
  * Brings the device's copies of the fixed texts up to date, one after the
- * other. Meant for a quiet moment, so that evening and night find everything
- * in place. Needs no tap: nothing is played.
+ * other: all of them, or those named in `only`. Meant for a quiet moment
+ * before they are needed. Needs no tap: nothing is played.
  */
-export async function keepClipsReady(): Promise<void> {
+export async function keepClipsReady(only?: string[]): Promise<void> {
   try {
     const response = await fetch("/api/clips", { credentials: "same-origin" });
     if (!response.ok) return;
     const { clips } = (await response.json()) as { clips: { id: string; version: string }[] };
-    for (const clip of clips) await clipBytes(clip.id, clip.version);
+    for (const clip of clips) {
+      if (!only || only.includes(clip.id)) await clipBytes(clip.id, clip.version);
+    }
   } catch {
     // Tried again the next time the app is opened.
   }
@@ -312,6 +326,8 @@ export function meter(stream: MediaStream): Meter | null {
     const samples = new Float32Array(analyser.fftSize);
     return {
       level() {
+        // A paused context measures nothing; whoever relies on the level needs it awake.
+        nudge();
         analyser.getFloatTimeDomainData(samples);
         let sum = 0;
         for (const sample of samples) sum += sample * sample;

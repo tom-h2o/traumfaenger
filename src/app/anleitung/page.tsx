@@ -187,7 +187,9 @@ export default function Page() {
           <List
             items={[
               "Tippen heißt „fertig“. Solange die App zuhört, kannst du irgendwo auf den Bildschirm tippen, auch mit geschlossenen Augen.",
-              "Tippen musst du aber nicht: Die App merkt, wenn du nichts mehr sagst, und macht von selbst weiter. Beim Traumerzählen am Morgen wartet sie dafür am längsten.",
+              "Am Morgen, am Abend und in der Nachtübung musst du nicht tippen: Die App merkt, wenn du nichts mehr sagst, und macht von selbst weiter. Beim Traumerzählen am Morgen wartet sie dafür am längsten, und nach nur ein paar Worten wartet sie länger als nach einer ganzen Erzählung.",
+              "Am Morgen sagt dir ein einzelner leiser Ton, dass die App nicht mehr zuhört. Vorher prüft sie, ob in der Aufnahme wirklich Worte sind: Ein Geräusch allein beendet nichts.",
+              "Im Flüstermodus und im Wochenrückblick tippst du weiterhin, wenn du fertig bist.",
               "Bleibt die Stimme einmal stumm, tippe einmal auf den Bildschirm. Das iPhone hält den Ton manchmal an, etwa nach einem Anruf, und ein Tipp weckt ihn wieder.",
               "Spricht die App gerade, überspringt ein Tipp das Vorlesen.",
               "Leuchtet der Traumfänger im Takt deiner Stimme, hört die App zu.",
