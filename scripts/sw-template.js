@@ -10,6 +10,7 @@ const ASSETS = "tf-assets";
 const PAGES = [
   "/",
   "/morgen",
+  "/tippen",
   "/abend",
   "/nacht",
   "/fluestern",

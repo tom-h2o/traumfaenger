@@ -9,6 +9,14 @@
   align-items: center;
 }
 
+/* Small links side by side under the morning's greeting. */
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.5rem;
+}
+
 /* The way to the guide's chapter on a mode's first screen. */
 .how {
   display: inline-flex;

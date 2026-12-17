@@ -490,9 +490,14 @@ export function Morning() {
             Bleib liegen und lass die Augen zu. Geh den Traum von hinten nach vorn durch und achte
             darauf, wie er sich angefühlt hat. Auch Bruchstücke zählen.
           </p>
-          <a href="/anleitung#morgen" className={stage.how}>
-            Wie geht das?
-          </a>
+          <div className={stage.links}>
+            <a href="/anleitung#morgen" className={stage.how}>
+              Wie geht das?
+            </a>
+            <a href="/tippen" className={stage.how}>
+              Lieber tippen
+            </a>
+          </div>
           {context.nightNote && (
             <p className={stage.note}>
               <span className="dim small">Heute Nacht notiert</span>

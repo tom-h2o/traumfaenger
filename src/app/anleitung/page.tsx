@@ -38,6 +38,7 @@ const MODES: Mode[] = [
       "Hast du nachts etwas geflüstert oder abends einen Vorsatz gefasst, steht beides auf dem ersten Bildschirm, und die Rückfragen gehen darauf ein.",
       "„Deutung anfragen“ schreibt eine Deutung zum Traum. Sie ist eine Spekulation und bleibt vom Eintrag getrennt.",
       "Wechselst du mitten in der Aufnahme die App, pausiert sie. Ein Tipp setzt sie fort.",
+      "Kannst du gerade nicht sprechen, tippe auf „Lieber tippen“. Dann schreibst du den Traum auf und beantwortest die Rückfragen schriftlich oder überspringst sie. Bis der Eintrag gespeichert ist, bleibt dein Text auf dem Handy.",
       "Kein Traum da? Tippe auf der Startseite unter „Traum erzählen“ auf „Kein Traum erinnert“. So stimmt die Erinnerungsquote. Vertippt? „Rückgängig“ daneben nimmt es zurück.",
       "Hast du den Traum erzählt, steht auf der Startseite ein Haken am Morgen, und statt „Kein Traum erinnert“ führt ein Knopf zu deinem Eintrag.",
     ],
