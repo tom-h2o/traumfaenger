@@ -40,9 +40,9 @@
 **Interfaces:**
 - Produces: `npm test`; alias `@/` → `src/`; alias `server-only` → `tests/stubs/server-only.ts` (empty module, `export {}`); `process.env.TZ = "Europe/Berlin"` set at the top of `vitest.config.ts`; `test.env` blanking the three credential variables above; `test.environment: "node"`; `test.include: ["tests/**/*.test.ts"]`.
 
-- [x] **Step 1: Install** — done on 2026-12-17 with the transcription fix: Vitest, `@types/node@^22`, `test` script, `vitest.config.ts`, `tests/stubs/server-only.ts`. Only `npm i -D fake-indexeddb@^6.2.9` remains (needed in Task 5).
+- [x] **Step 1: Install** — done on 2026-12-17 with the transcription fix: Vitest, `@types/node@^22`, `test` script, `vitest.config.ts`, `tests/stubs/server-only.ts`. `fake-indexeddb` was added in Task 5.
 
-- [ ] **Step 2: Write `tests/lib/dream.test.ts`** against `src/lib/dream.ts`:
+- [x] **Step 2: Write `tests/lib/dream.test.ts`** against `src/lib/dream.ts`:
 
 ```ts
 expect(nightDate(new Date(2026, 11, 16, 14, 59))).toBe("2026-12-16");
@@ -65,9 +65,9 @@ expect(isUnwritten({ ...empty, transcript: "x", summary: "y" })).toBe(false);
 
 Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in `tests/factories.ts`; later tasks reuse it.
 
-- [ ] **Step 3: Run** `npm test` → all pass (these pin existing behaviour; a failure means the test is wrong or a real bug: stop and report it, don't change `src/`).
-- [ ] **Step 4: Run** `npx tsc --noEmit && npm run lint` → clean.
-- [ ] **Step 5: Commit** "Tests: Vitest und Datumslogik".
+- [x] **Step 3: Run** `npm test` → all pass (these pin existing behaviour; a failure means the test is wrong or a real bug: stop and report it, don't change `src/`).
+- [x] **Step 4: Run** `npx tsc --noEmit && npm run lint` → clean.
+- [x] **Step 5: Commit** "Tests: Vitest und Datumslogik".
 
 ### Task 2: Dream statistics
 
@@ -77,14 +77,14 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
 **Interfaces:**
 - Consumes: `dream()` from `tests/factories.ts`; `countSigns`, `topSigns`, `dreamsPerWeek`, `tagsOf` from `src/lib/stats.ts`.
 
-- [ ] **Step 1: Write tests:**
+- [x] **Step 1: Write tests:**
   - `countSigns` merges case: people `["Anna"]` on 2026-12-01 and `["anna"]` on 2026-12-10 → one sign `{ name: "Anna", kind: "Person", count: 2, lastSeen: "2026-12-10" }`.
   - Same word as place and oddity (`"Meer"`) → two signs.
   - Order: count descending, then name by German collation (`"Ärger"` before `"Zug"` at equal count).
   - `topSigns(dreams, 30, 5, new Date(2026, 11, 17))` drops signs seen once and dreams dated before `2026-11-17`.
   - `dreamsPerWeek(dreams, 3, new Date(2026, 11, 17))` → starts `["2026-11-30", "2026-12-07", "2026-12-14"]` with the right counts.
-- [ ] **Step 2: Run** `npm test` → pass.
-- [ ] **Step 3: Commit** "Tests: Traumzeichen und Wochenzählung".
+- [x] **Step 2: Run** `npm test` → pass.
+- [x] **Step 3: Commit** "Tests: Traumzeichen und Wochenzählung".
 
 ### Task 3: Sheet table layer (local backend)
 
@@ -95,8 +95,8 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
 **Interfaces:**
 - Produces: both modules resolve their directory as `process.env.TRAUM_DATA_DIR || path.join(process.cwd(), ".data")` (unset → unchanged behaviour). `tests/server.ts` exports `freshData(): Promise<string>`: makes a temp dir with `mkdtemp`, sets `TRAUM_DATA_DIR`, calls `vi.resetModules()` so module-level caches (`headers`, `turns`) start empty; also `readTables(dir)` / `writeTables(dir, data)` to edit `tables.json` the way a person edits the Sheet. Tests import `@/lib/server/tables` dynamically after `freshData()`.
 
-- [ ] **Step 1: Implement the override** in both files first, so no test can ever write into the real `.data/`.
-- [ ] **Step 2: Write tests** (each also asserts `tables.json` was created inside the temp dir):
+- [x] **Step 1: Implement the override** in both files first, so no test can ever write into the real `.data/`.
+- [x] **Step 2: Write tests** (each also asserts `tables.json` was created inside the temp dir):
   - `firstFreeRow([["H"], ["a"], ["", false], ["b"]])` → `3`; `[["H"], ["a"]]` → `null`; a row `["FALSE", ""]` counts as free.
   - `appendRow` then `readRows` returns values by column name, `rowNumber` 2.
   - Header reordered by hand in `tables.json` (cells moved with it) → `readRows` still maps every value to its column.
@@ -104,9 +104,9 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
   - Stale read: read a row, change column B in the file by hand, `updateRow` changing only column C → both changes are present.
   - Row moved: two rows, read both, `deleteRow` the first, then `updateRow` the second (stale `rowNumber` 3) → the right row changes.
   - Duplicate key: two rows with the same first-column value → `updateRow` rejects with a message containing `more than once`.
-- [ ] **Step 3: Run** `npm test` → pass (these pin existing behaviour; a failure is a finding to report, not a reason to change `src/`).
-- [ ] **Step 4: Check** `git status --short .data` prints nothing.
-- [ ] **Step 5: Commit** "Tests: Tabellen im Sheet, Spalten nach Überschrift".
+- [x] **Step 3: Run** `npm test` → pass (these pin existing behaviour; a failure is a finding to report, not a reason to change `src/`).
+- [x] **Step 4: Check** `git status --short .data` prints nothing.
+- [x] **Step 5: Commit** "Tests: Tabellen im Sheet, Spalten nach Überschrift".
 
 ### Task 4: Journal merge rules
 
@@ -116,7 +116,7 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
 **Interfaces:**
 - Consumes: `freshData()` from Task 3; `dream()` factory; `saveDream`, `updateDream`, `listDreams`, `addNightNote`, `deleteDream`, `setNight`, `listNights`, `clearNight` from `src/lib/server/journal.ts`.
 
-- [ ] **Step 1: Write tests:**
+- [x] **Step 1: Write tests:**
   - Retry: `saveDream(d)` twice with the same ID → `listDreams()` has length 1.
   - Merge: after saving, `updateDream(id, { interpretation: "D", imageUrl: "/api/image?id=x" })`, then `saveDream(d)` again with those empty → both survive.
   - `addNightNote({ id: A, date, text: "Boot" })`, then `saveDream({ ...d, id: B, date }, { takeNightNote: true })` → exactly one row that date, ID `B`, `nightNote` `"Boot"`.
@@ -124,8 +124,10 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
   - `setNight(date, { remembered: true })` then `{ remembered: false }` → `remembered` stays `true`.
   - `deleteDream` of the only dream of a night with `"Traum erinnert"` = `ja` → that night's row is gone (nothing else in it).
   - `clearNight(date, "abend")` on a night that also has `exercise: "MILD"` → row stays, intention and day note empty.
-- [ ] **Step 2: Run** `npm test` → pass (a failure is a real finding: report it, don't change `src/`).
-- [ ] **Step 3: Commit** "Tests: Träume und Nächte im Tagebuch".
+- [x] **Step 2: Run** `npm test` → pass (a failure is a real finding: report it, don't change `src/`).
+- [x] **Step 3: Commit** "Tests: Träume und Nächte im Tagebuch".
+
+**Finding (2026-12-17, not fixed):** a whisper that is sent again after the morning dream has taken it over adds a second night-note row. `addNightNote` looks for an open note or the whisper's own ID, and after `saveDream(…, { takeNightNote: true })` the row carries the dream's ID and a title, so neither matches. The result is a duplicate note card that morning, not a lost dream. Left for the owner to decide.
 
 ### Task 5: Offline queue upload
 
@@ -136,15 +138,15 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
 - Consumes: `enqueue`, `queued` from `src/lib/client/queue.ts`; `uploadWaiting` from `src/lib/client/dreams.ts`; `ApiError` from `src/lib/client/api.ts`.
 - Setup: `import "fake-indexeddb/auto"` first; before each test `indexedDB = new IDBFactory()` (fresh database); `vi.stubGlobal("fetch", route)` where `route(url, init)` answers by path: `/api/transcribe` → `{ text }` from a per-test map keyed by audio content (`await (init.body as Blob).text()`), `/api/dreams`, `/api/night-notes`, `/api/evening` → `{}` with a status the test chooses, and records each JSON body. Audio is `new Blob(["piece-1"], { type: "audio/mp4" })`.
 
-- [ ] **Step 1: Write tests:**
+- [x] **Step 1: Write tests:**
   - Morning dream, pieces `order` 0 and 1 (no question) and one answer piece with `question: "Wo warst du?"` → one POST to `/api/dreams` with `transcript` `"eins zwei"` and `followUps` `[{ question: "Wo warst du?", answer: "drei" }]`; `queued()` is empty afterwards; result `1`.
   - A recording without `source` (made by an older app version) is uploaded as `"morgen"`.
   - Offline: `fetch` rejects → `uploadWaiting()` rejects with an `ApiError` whose `offline` is `true`; `queued()` still holds every recording.
   - One bad group: dream A's transcription answers 500, dream B succeeds → rejects with `status` 500; B is gone from `queued()`, A is still there.
   - Save fails: `/api/dreams` answers 500 → A's recordings remain.
   - Whisper group that transcribes to `""` → removed, result `0`, no POST to `/api/night-notes`.
-- [ ] **Step 2: Run** `npm test` → pass.
-- [ ] **Step 3: Commit** "Tests: Aufnahmen auf dem Gerät gehen nie verloren".
+- [x] **Step 2: Run** `npm test` → pass.
+- [x] **Step 3: Commit** "Tests: Aufnahmen auf dem Gerät gehen nie verloren".
 
 ### Task 6: CI check and docs
 
