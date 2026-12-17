@@ -179,7 +179,8 @@ const googleBackend: Backend = {
 // --- Local file (development only) -----------------------------------------
 
 type LocalData = Record<string, { header: string[]; rows: string[][] }>;
-const localFile = path.join(process.cwd(), ".data", "tables.json");
+// TRAUM_DATA_DIR lets tests use a directory of their own.
+const localFile = path.join(process.env.TRAUM_DATA_DIR || path.join(process.cwd(), ".data"), "tables.json");
 
 async function loadLocal(): Promise<LocalData> {
   try {
