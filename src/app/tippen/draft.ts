@@ -8,15 +8,20 @@ export type Draft = {
   followUps: FollowUp[];
   /** The question waiting for an answer, if any. */
   question: string;
+  /** What has been typed as the answer to it so far. */
+  answer?: string;
 };
 
 const KEY = "tf-getippt";
 
-/** The draft of this morning, if there is one. An older one was saved or given up. */
-export function loadDraft(date: string): Draft | null {
+/**
+ * The draft not saved yet, if there is one, from whichever morning: it is
+ * only ever removed once the dream is saved, and keeps the date of its morning.
+ */
+export function loadDraft(): Draft | null {
   try {
     const draft = JSON.parse(localStorage.getItem(KEY) ?? "null") as Draft | null;
-    return draft && draft.date === date && typeof draft.transcript === "string" ? draft : null;
+    return draft && typeof draft.id === "string" && typeof draft.transcript === "string" ? draft : null;
   } catch {
     return null;
   }

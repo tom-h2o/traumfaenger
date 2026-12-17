@@ -7,14 +7,15 @@ import { parseBody } from "@/lib/server/validate";
 
 export const maxDuration = 120;
 
-const Body = z.object({ id: z.uuid() });
+const Body = z.object({ id: z.uuid(), keepLucid: z.boolean().optional() });
 
 /**
  * Writes the entry from what was said: for a dream that was saved as spoken
  * when writing failed, or afresh after what was said has been corrected.
+ * `keepLucid`: whether it was lucid has just been set by hand and stays.
  */
 export const POST = api(async ({ request }) => {
-  const { id } = await parseBody(request, Body);
+  const { id, keepLucid } = await parseBody(request, Body);
   const [dreams, nights] = await Promise.all([listDreams(), listNights()]);
   const stored = dreams.find((dream) => dream.id === id);
   if (!stored) throw new HttpError(404, "Dieser Traum wurde nicht gefunden.");
@@ -40,8 +41,7 @@ export const POST = api(async ({ request }) => {
     feelings: draft.feelings,
     oddities: draft.oddities,
     clarity: draft.clarity,
-    // Once known, whether it was lucid is not guessed again: it may have been set by hand.
-    lucid: stored.lucid ?? draft.lucid,
+    lucid: keepLucid ? stored.lucid : draft.lucid,
     imagePrompt: draft.imagePrompt,
     relation: draft.relation,
   });

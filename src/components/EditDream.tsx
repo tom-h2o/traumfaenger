@@ -16,7 +16,7 @@ const GROUPS = [
 /**
  * Corrects an entry by hand: title, summary, keywords, whether it was lucid,
  * and what was said. Only what was changed is saved. `onSaved` receives the
- * dream as stored, and whether what was said has changed.
+ * dream as stored, and what of it was changed.
  */
 export function EditDream({
   dream,
@@ -24,7 +24,7 @@ export function EditDream({
   onCancel,
 }: {
   dream: Dream;
-  onSaved: (dream: Dream, toldDifferently: boolean) => void;
+  onSaved: (dream: Dream, changed: { told: boolean; lucid: boolean }) => void;
   onCancel: () => void;
 }) {
   const [form, setForm] = useState<DreamForm>(() => formOf(dream));
@@ -38,13 +38,14 @@ export function EditDream({
     setState("busy");
     try {
       const saved = await patchJson<{ dream: Dream }>("/api/dreams", { id: dream.id, ...changes });
-      onSaved(saved.dream, changes.transcript !== undefined);
+      onSaved(saved.dream, { told: changes.transcript !== undefined, lucid: changes.lucid !== undefined });
     } catch {
       setState("failed");
     }
   }
 
-  const missing = !form.title.trim() || !form.transcript.trim();
+  // A summary may be written where there was none, but not taken away.
+  const missing = !form.title.trim() || !form.transcript.trim() || (!!dream.summary.trim() && !form.summary.trim());
 
   return (
     <form
@@ -131,7 +132,7 @@ export function EditDream({
           Das Speichern hat nicht geklappt. Versuch es noch einmal.
         </p>
       )}
-      {missing && <p className="small dim">Titel und Erzähltext dürfen nicht leer sein.</p>}
+      {missing && <p className="small dim">Titel, Zusammenfassung und Erzähltext dürfen nicht leer sein.</p>}
       <div className={styles.actions}>
         <button type="button" className="btn btn-quiet" onClick={onCancel} disabled={state === "busy"}>
           Abbrechen

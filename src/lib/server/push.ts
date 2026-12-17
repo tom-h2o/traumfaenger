@@ -1,7 +1,7 @@
 import "server-only";
 import { generateVAPIDKeys, sendNotification, WebPushError, type PushSubscription } from "web-push";
 import { berlinClock, due, pickText, planDay, REMINDERS, type DayPlan } from "@/lib/reality";
-import { readJson, writeJson } from "./store";
+import { changeJson, readJson } from "./store";
 
 /**
  * Notifications to the owner's devices. The keys that sign them are made
@@ -21,25 +21,26 @@ export async function publicKey(): Promise<string> {
 }
 
 async function keys(): Promise<Keys> {
-  const stored = await readJson<Keys>(KEYS);
-  if (stored) return stored;
-  const made = generateVAPIDKeys();
-  await writeJson(KEYS, made);
-  // Should two first calls have raced, the one stored counts for both.
-  return (await readJson<Keys>(KEYS)) ?? made;
+  // Made once: should two first calls race, the one stored first counts for both.
+  const stored = await changeJson<Keys>(KEYS, (current) => (current ? undefined : generateVAPIDKeys()));
+  if (!stored) throw new Error("Schlüssel für Mitteilungen fehlen.");
+  return stored;
 }
 
 const devices = async () => (await readJson<Device[]>(DEVICES)) ?? [];
 
 export async function addDevice(subscription: PushSubscription): Promise<void> {
-  const others = (await devices()).filter((device) => device.endpoint !== subscription.endpoint);
-  await writeJson(DEVICES, [...others, { ...subscription, added: new Date().toISOString() }]);
+  await changeJson<Device[]>(DEVICES, (all) => [
+    ...(all ?? []).filter((device) => device.endpoint !== subscription.endpoint),
+    { ...subscription, added: new Date().toISOString() },
+  ]);
 }
 
 export async function removeDevice(endpoint: string): Promise<void> {
-  const all = await devices();
-  const rest = all.filter((device) => device.endpoint !== endpoint);
-  if (rest.length !== all.length) await writeJson(DEVICES, rest);
+  await changeJson<Device[]>(DEVICES, (all) => {
+    const rest = (all ?? []).filter((device) => device.endpoint !== endpoint);
+    return rest.length === (all ?? []).length ? undefined : rest;
+  });
 }
 
 /** Whom the push services ask to contact about the notifications: the app itself. */
@@ -78,20 +79,24 @@ export async function notify(message: { title: string; body: string }, only?: st
 /**
  * Runs every quarter of an hour during the day. Plans the day's checks on its
  * first run and sends one when its time has come. What is due is marked done
- * before sending, so a run delivered twice does not send twice.
+ * before sending, so a run delivered twice, even at the same moment, does not
+ * send twice.
  */
 export async function realityCheckTick(now = new Date()): Promise<"sent" | "waiting" | "nobody"> {
   if ((await devices()).length === 0) return "nobody";
   const { date, minutes } = berlinClock(now);
-  const stored = await readJson<DayPlan>(PLAN);
-  const plan: DayPlan =
-    stored?.date === date ? stored : { date, times: planDay(), done: [], last: stored?.last ?? -1 };
-  const { send, done } = due(plan, minutes);
-  const text = send ? pickText(plan.last) : plan.last;
-  if (plan !== stored || done.length !== plan.done.length) {
-    await writeJson(PLAN, { ...plan, done, last: text });
-  }
-  if (!send) return "waiting";
+  // Decided and marked done in one step: of two runs at the same moment, only
+  // the one whose change is stored sends.
+  let text = -1;
+  await changeJson<DayPlan>(PLAN, (stored) => {
+    const plan: DayPlan =
+      stored?.date === date ? stored : { date, times: planDay(), done: [], last: stored?.last ?? -1 };
+    const { send, done } = due(plan, minutes);
+    text = send ? pickText(plan.last) : -1;
+    if (plan === stored && done.length === plan.done.length) return undefined;
+    return { ...plan, done, last: send ? text : plan.last };
+  });
+  if (text < 0) return "waiting";
   await notify({ title: "Realitätscheck", body: REMINDERS[text] });
   return "sent";
 }

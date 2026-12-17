@@ -33,6 +33,8 @@ export function Entry() {
   const [editing, setEditing] = useState(false);
   /** What was said has been corrected: the entry may be written from it afresh. */
   const [retell, setRetell] = useState(false);
+  /** The dream whose lucidity was set by hand here: writing afresh keeps it. */
+  const [lucidByHand, setLucidByHand] = useState("");
   /** The diary, newest first: what there is to turn to. */
   const [all, setAll] = useState<Dream[]>([]);
   const pages = useRef<HTMLDivElement>(null);
@@ -78,7 +80,8 @@ export function Entry() {
   async function write(id: string) {
     setWriting("busy");
     try {
-      show((await postJson<{ dream: Dream }>("/api/dreams/complete", { id }, { slow: true })).dream);
+      const keepLucid = lucidByHand === id;
+      show((await postJson<{ dream: Dream }>("/api/dreams/complete", { id, keepLucid }, { slow: true })).dream);
       forget("traeume");
       setWriting("");
       setRetell(false);
@@ -135,11 +138,12 @@ export function Entry() {
             <EditDream
               dream={dream}
               onCancel={() => setEditing(false)}
-              onSaved={(saved, toldDifferently) => {
+              onSaved={(saved, changed) => {
                 show(saved);
                 forget("traeume");
                 setEditing(false);
-                setRetell(toldDifferently && !isUnwritten(saved));
+                if (changed.lucid) setLucidByHand(saved.id);
+                setRetell(changed.told && !isUnwritten(saved));
                 window.scrollTo(0, 0);
               }}
             />

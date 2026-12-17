@@ -1,5 +1,5 @@
 import "server-only";
-import { del, get, put } from "@vercel/blob";
+import { BlobPreconditionFailedError, del, get, put } from "@vercel/blob";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ConfigError, isProduction } from "./env";
@@ -50,6 +50,52 @@ export async function writeJson(name: string, value: unknown): Promise<void> {
   const file = path.join(localDir, name);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, body);
+}
+
+// Locally one change at a time; in the Blob store the ETag decides.
+let localTurn: Promise<unknown> = Promise.resolve();
+
+/**
+ * Changes a JSON value only if nobody else changed it in between: two runs at
+ * the same moment do not both act on the same state. `change` gets the value
+ * as stored (null when there is none) and returns the new one, or undefined
+ * to leave it. It may be called more than once, so it must not act itself.
+ * Returns what is stored afterwards.
+ */
+export async function changeJson<T>(name: string, change: (current: T | null) => T | undefined): Promise<T | null> {
+  assertAvailable();
+  if (!hasBlob) {
+    const turn = localTurn.then(async () => {
+      const current = await readJson<T>(name);
+      const next = change(current);
+      if (next === undefined) return current;
+      await writeJson(name, next);
+      return next;
+    });
+    localTurn = turn.catch(() => undefined);
+    return turn;
+  }
+  for (let attempt = 0; ; attempt++) {
+    const result = await get(name, { access: "private", useCache: false });
+    const found = result && result.statusCode === 200 ? result : null;
+    const current = found ? ((await new Response(found.stream).json()) as T) : null;
+    const next = change(current);
+    if (next === undefined) return current;
+    try {
+      await put(name, JSON.stringify(next), {
+        access: "private",
+        addRandomSuffix: false,
+        contentType: "application/json",
+        // Write only onto what was read: the same version, or still nothing.
+        ...(found ? { allowOverwrite: true, ifMatch: found.blob.etag } : { allowOverwrite: false }),
+      });
+      return next;
+    } catch (error) {
+      if (attempt >= 4) throw error;
+      // Someone else was quicker; read again. Creating what exists fails with another error.
+      if (!(error instanceof BlobPreconditionFailedError) && found) throw error;
+    }
+  }
 }
 
 // --- Files (spoken texts, dream pictures) -----------------------------------

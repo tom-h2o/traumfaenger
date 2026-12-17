@@ -91,6 +91,17 @@ describe("addNightNote", () => {
     expect(notes).toEqual(["Boot", "Sturm"]);
   });
 
+  it("keeps a short note that is part of a longer one", async () => {
+    await journal.addNightNote({ id: "n1", date: DATE, text: "Hundehütte" });
+    await journal.addNightNote({ id: "n2", date: DATE, text: "Hund" });
+    await journal.saveDream(told({ id: "b" }), { takeNightNote: true });
+
+    await journal.addNightNote({ id: "n3", date: DATE, text: "Hütte" });
+
+    const notes = (await journal.listDreams()).map((dream) => dream.nightNote).sort();
+    expect(notes).toEqual(["Hundehütte\nHund", "Hütte"]);
+  });
+
 });
 
 describe("nights", () => {

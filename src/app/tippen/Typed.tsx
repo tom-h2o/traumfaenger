@@ -11,7 +11,7 @@ import stage from "@/components/Stage.module.css";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { useDarkHours } from "@/lib/client/clock";
 import { saveDream, type SavedDream } from "@/lib/client/dreams";
-import { localDate, type FollowUp } from "@/lib/dream";
+import { formatDate, localDate, type FollowUp } from "@/lib/dream";
 import { clearDraft, loadDraft, storeDraft, type Draft } from "./draft";
 
 type Context = { nightNote: string; intention: string; askBackAsleep: boolean };
@@ -44,13 +44,18 @@ export function Typed() {
   const field = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    // A draft from this morning carries on where it was left; the device's storage is only known here.
-    const kept = loadDraft(localDate());
+    // A draft not saved yet carries on where it was left; the device's storage is only known here.
+    const kept = loadDraft();
     /* eslint-disable react-hooks/set-state-in-effect */
-    setDraft(kept ?? fresh());
-    if (kept?.question) setPhase({ name: "asking", question: kept.question });
+    const start = kept ?? fresh();
+    setDraft(start);
+    if (kept?.question) {
+      setAnswer(kept.answer ?? "");
+      setPhase({ name: "asking", question: kept.question });
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
-    getJson<Context>(`/api/morning/context?date=${localDate()}`)
+    // What is known about the night of the draft, which may be an earlier one.
+    getJson<Context>(`/api/morning/context?date=${start.date}`)
       .then(setContext)
       .catch((error) => {
         if (error instanceof ApiError && error.unauthenticated) goToSignIn();
@@ -58,8 +63,8 @@ export function Typed() {
   }, []);
 
   useEffect(() => {
-    if (draft) storeDraft(draft);
-  }, [draft]);
+    if (draft) storeDraft({ ...draft, answer: draft.question ? answer : "" });
+  }, [draft, answer]);
 
   useEffect(() => {
     field.current?.focus();
@@ -117,9 +122,10 @@ export function Typed() {
           }}
         >
           <h1>Traum tippen</h1>
+          <EarlierDay date={draft.date} />
           {context.nightNote && (
             <p className={stage.note}>
-              <span className="dim small">Heute Nacht notiert</span>
+              <span className="dim small">{draft.date === localDate() ? "Heute Nacht notiert" : "In der Nacht notiert"}</span>
               <br />
               {context.nightNote}
             </p>
@@ -164,6 +170,7 @@ export function Typed() {
             if (answer.trim()) void ask(answered({ question: phase.question, answer: answer.trim() }));
           }}
         >
+          <EarlierDay date={draft.date} />
           <p className={`dim small`}>
             Rückfrage {draft.followUps.length + 1} von höchstens {QUESTIONS}
           </p>
@@ -244,4 +251,10 @@ export function Typed() {
       </a>
     </Sheet>
   );
+}
+
+/** Says so when the draft is left over from an earlier morning: it is saved for that one. */
+function EarlierDay({ date }: { date: string }) {
+  if (date === localDate()) return null;
+  return <p className="dim small">Noch nicht gespeichert: dein Traum vom {formatDate(date)}.</p>;
 }

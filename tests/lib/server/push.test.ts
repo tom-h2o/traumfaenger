@@ -53,6 +53,19 @@ describe("realityCheckTick", () => {
     expect(sent.every((message) => message.body.title === "Realitätscheck")).toBe(true);
   });
 
+  it("sends once when the same run arrives twice at the same time", async () => {
+    await push.addDevice(device("https://push.test/a"));
+    for (let minutes = 9 * 60; minutes < 21 * 60; minutes += 15) {
+      await Promise.all([push.realityCheckTick(berlin(0, minutes)), push.realityCheckTick(berlin(0, minutes))]);
+    }
+    expect(sent).toHaveLength(3);
+  });
+
+  it("keeps every device that signs up at the same time", async () => {
+    await Promise.all(["a", "b", "c"].map((name) => push.addDevice(device(`https://push.test/${name}`))));
+    expect(await push.notify({ title: "T", body: "B" })).toBe(3);
+  });
+
   it("plans the next day afresh", async () => {
     await push.addDevice(device("https://push.test/a"));
     for (let minutes = 9 * 60; minutes < 21 * 60; minutes += 15) await push.realityCheckTick(berlin(0, minutes));

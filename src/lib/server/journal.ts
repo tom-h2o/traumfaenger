@@ -174,6 +174,16 @@ export async function updateDream(id: string, changes: Partial<Dream>): Promise<
 }
 
 /**
+ * Whether the notes of a night already hold these words as a note of their
+ * own: whole lines, so "Hund" is not taken for part of "Hundehütte".
+ */
+function holdsNote(notes: string, text: string): boolean {
+  const lines = (value: string) => value.split("\n").map((line) => line.trim());
+  const wanted = lines(text).join("\n");
+  return wanted !== "" && `\n${lines(notes).join("\n")}\n`.includes(`\n${wanted}\n`);
+}
+
+/**
  * Keeps a few words whispered during the night until the morning. All notes of
  * one night share a row. Sending the same words twice changes nothing.
  */
@@ -182,7 +192,7 @@ export async function addNightNote(input: { id: string; date: string; text: stri
   const open = rows.find((row) => row.values.Datum === input.date && isNightNote(rowToDream(row)));
   if (open) {
     const dream = rowToDream(open);
-    if (dream.nightNote.includes(input.text)) return dream;
+    if (holdsNote(dream.nightNote, input.text)) return dream;
     dream.nightNote = `${dream.nightNote}\n${input.text}`;
     await updateRow(DREAMS, DREAM_COLUMNS, open, dreamToRow(dream));
     return dream;
@@ -211,7 +221,7 @@ export async function addNightNote(input: { id: string; date: string; text: stri
   const known = rows.some(
     (row) =>
       row.values.ID === input.id ||
-      (row.values.Datum === input.date && row.values.Nachtnotiz.includes(input.text)),
+      (row.values.Datum === input.date && holdsNote(row.values.Nachtnotiz, input.text)),
   );
   if (!known) {
     await appendRow(DREAMS, DREAM_COLUMNS, dreamToRow(dream));

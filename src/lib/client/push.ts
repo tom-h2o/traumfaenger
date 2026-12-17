@@ -7,16 +7,34 @@ import { deleteJson, getJson, postJson } from "./api";
 
 export type PushState = "unsupported" | "denied" | "off" | "on";
 
-async function registration(): Promise<ServiceWorkerRegistration | null> {
-  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return null;
-  return (await navigator.serviceWorker.getRegistration()) ?? null;
+function supported(): boolean {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
+/**
+ * The service worker once it runs. Right after the app opens it may still be
+ * starting up, so this waits a little for it before giving up.
+ */
+async function registration(): Promise<ServiceWorkerRegistration | null> {
+  if (!supported()) return null;
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
+  return Promise.race([navigator.serviceWorker.ready, late]);
+}
+
+/**
+ * Whether this device gets reality checks. When it does, the server is told
+ * once more, so a device it had lost (or never heard of) is signed up again.
+ */
 export async function pushState(): Promise<PushState> {
+  if (!supported()) return "unsupported";
+  if (Notification.permission === "denied") return "denied";
   const worker = await registration();
   if (!worker) return "unsupported";
-  if (Notification.permission === "denied") return "denied";
-  return (await worker.pushManager.getSubscription()) ? "on" : "off";
+  const subscription = await worker.pushManager.getSubscription();
+  if (!subscription) return "off";
+  if (Notification.permission !== "granted") return "off";
+  postJson("/api/push", subscription.toJSON()).catch(() => {});
+  return "on";
 }
 
 /** The key as the push manager wants it. */
@@ -30,10 +48,12 @@ function bytes(base64url: string): Uint8Array<ArrayBuffer> {
 
 /** Asks for permission and signs this device up. Must be called from a tap. */
 export async function turnOn(): Promise<PushState> {
-  const worker = await registration();
-  if (!worker) return "unsupported";
+  if (!supported()) return "unsupported";
+  // First thing, while the tap still counts: the iPhone only asks during one.
   const permission = await Notification.requestPermission();
   if (permission !== "granted") return permission === "denied" ? "denied" : "off";
+  const worker = await registration();
+  if (!worker) return "unsupported";
   const { publicKey } = await getJson<{ publicKey: string }>("/api/push");
   const existing = await worker.pushManager.getSubscription();
   const subscription =

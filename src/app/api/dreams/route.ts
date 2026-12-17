@@ -107,7 +107,7 @@ const keywords = z.array(words).max(50);
 const Edit = z.object({
   id: z.uuid(),
   title: words.optional(),
-  summary: z.string().trim().max(5_000).optional(),
+  summary: z.string().trim().min(1).max(5_000).optional(),
   transcript: transcriptSchema.trim().min(1).optional(),
   people: keywords.optional(),
   places: keywords.optional(),
