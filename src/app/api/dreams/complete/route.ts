@@ -9,7 +9,10 @@ export const maxDuration = 120;
 
 const Body = z.object({ id: z.uuid() });
 
-/** Writes the entry for a dream that was saved as spoken when writing failed. */
+/**
+ * Writes the entry from what was said: for a dream that was saved as spoken
+ * when writing failed, or afresh after what was said has been corrected.
+ */
 export const POST = api(async ({ request }) => {
   const { id } = await parseBody(request, Body);
   const [dreams, nights] = await Promise.all([listDreams(), listNights()]);
@@ -37,7 +40,8 @@ export const POST = api(async ({ request }) => {
     feelings: draft.feelings,
     oddities: draft.oddities,
     clarity: draft.clarity,
-    lucid: draft.lucid,
+    // Once known, whether it was lucid is not guessed again: it may have been set by hand.
+    lucid: stored.lucid ?? draft.lucid,
     imagePrompt: draft.imagePrompt,
     relation: draft.relation,
   });

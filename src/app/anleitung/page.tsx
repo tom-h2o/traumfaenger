@@ -258,6 +258,7 @@ export default function Page() {
             items={[
               "Im Tagebuch steht jeder Traum als eine Zeile, der neueste oben, nach Monaten geordnet. Ein Tipp auf eine Zeile öffnet den Eintrag: mit Skizze, Deutung und dem, was du wörtlich erzählt hast. Dort kannst du auch ein neues Bild zeichnen lassen. Weil das neue Bild das alte ersetzt, fragt die App vorher einmal nach.",
               "Im Eintrag blätterst du durch Wischen zur Seite: nach links zum älteren Eintrag, nach rechts zum neueren. Der Knopf unten führt trotzdem geradewegs zurück ins Tagebuch.",
+              "„Eintrag korrigieren“ ganz unten im Eintrag ändert Titel, Zusammenfassung, Stichworte, „luzid“ und das, was du erzählt hast. Hat die Spracherkennung etwas falsch verstanden, streich es dort. Danach kann die App den Eintrag aus dem korrigierten Text neu schreiben; Deutung und Bild bleiben.",
               "Mit „Suchen“ findest du einen Traum über ein Wort aus Titel, Text oder Stichworten.",
               "Die Zeile „Diese Woche“ klappt die Zahlen auf: wie viele Träume du pro Woche festgehalten hast und in wie vielen Nächten du dich erinnert hast. Darunter stehen deine Traumzeichen: Personen, Orte und Seltsames, die in den letzten 30 Tagen mehrfach vorkamen. Je öfter, desto heller der Stern. Tippst du eines an, zeigt die Liste nur die Träume dazu.",
               "Kommst du aus einem Eintrag zurück, steht die Liste dort, wo du sie verlassen hast.",

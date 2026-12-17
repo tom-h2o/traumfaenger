@@ -70,6 +70,9 @@ export const postJson = <T>(path: string, body: unknown = {}, options: { slow?: 
 
 export const deleteJson = <T>(path: string) => send<T>(path, { method: "DELETE" });
 
+export const patchJson = <T>(path: string, body: unknown) =>
+  send<T>(path, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
 export const postAudio = <T>(path: string, audio: Blob) =>
   send<T>(
     path,

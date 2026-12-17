@@ -1,0 +1,15 @@
+.pair {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.transcript {
+  min-height: 12rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+}

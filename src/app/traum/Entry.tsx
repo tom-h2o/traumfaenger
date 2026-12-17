@@ -5,6 +5,7 @@ import { DreamCard } from "@/components/DreamCard";
 import { DreamPicture } from "@/components/DreamPicture";
 import { Interpretation } from "@/components/Interpretation";
 import { DeleteButton } from "@/components/DeleteButton";
+import { EditDream } from "@/components/EditDream";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { goBackTo } from "@/lib/client/back";
 import { forget, keep, kept } from "@/lib/client/kept";
@@ -28,6 +29,10 @@ const OPENED_FROM = { "/": "", "/logbuch": "Logbuch" };
 export function Entry() {
   const [state, setState] = useState<State>({ name: "loading" });
   const [writing, setWriting] = useState<"" | "busy" | "failed">("");
+  /** Corrected by hand right now. */
+  const [editing, setEditing] = useState(false);
+  /** What was said has been corrected: the entry may be written from it afresh. */
+  const [retell, setRetell] = useState(false);
   /** The diary, newest first: what there is to turn to. */
   const [all, setAll] = useState<Dream[]>([]);
   const pages = useRef<HTMLDivElement>(null);
@@ -74,7 +79,9 @@ export function Entry() {
     setWriting("busy");
     try {
       show((await postJson<{ dream: Dream }>("/api/dreams/complete", { id }, { slow: true })).dream);
+      forget("traeume");
       setWriting("");
+      setRetell(false);
     } catch {
       setWriting("failed");
     }
@@ -98,13 +105,15 @@ export function Entry() {
 
   useSwipeSideways(
     pages,
-    (step) => Boolean(beside(step)),
+    // While correcting, a sideways drag belongs to the text.
+    (step) => !editing && Boolean(beside(step)),
     (step) => {
       const next = beside(step);
       if (!next) return;
       // The address follows, so that a reload shows the same entry; it is no step in the history.
       window.history.replaceState(window.history.state, "", `/traum?id=${next.id}`);
       setWriting("");
+      setRetell(false);
       setState({ name: "ready", dream: next });
       window.scrollTo(0, 0);
       void refresh(next.id).catch(() => undefined);
@@ -122,6 +131,41 @@ export function Entry() {
         <div ref={pages} className="stack">
           {/* Whatever was open or half done belongs to the entry that was on the page. */}
           <Fragment key={dream.id}>
+          {editing ? (
+            <EditDream
+              dream={dream}
+              onCancel={() => setEditing(false)}
+              onSaved={(saved, toldDifferently) => {
+                show(saved);
+                forget("traeume");
+                setEditing(false);
+                setRetell(toldDifferently && !isUnwritten(saved));
+                window.scrollTo(0, 0);
+              }}
+            />
+          ) : (
+          <>
+          {retell && (
+            <section className="card stack">
+              <h2>Neu schreiben?</h2>
+              <p className="dim">
+                Du hast geändert, was du erzählt hast. Die App kann Titel, Zusammenfassung und Stichworte daraus neu
+                schreiben. Deutung und Bild bleiben.
+              </p>
+              <button className="btn btn-primary btn-wide" disabled={writing === "busy"} onClick={() => write(dream.id)}>
+                {writing === "busy" ? "Schreibe den Eintrag …" : "Eintrag neu schreiben"}
+              </button>
+              <button className="btn btn-quiet" disabled={writing === "busy"} onClick={() => setRetell(false)}>
+                So lassen
+              </button>
+              {writing === "failed" && (
+                <p className="small error" role="alert">
+                  Das hat gerade nicht geklappt. Versuch es später noch einmal.
+                </p>
+              )}
+            </section>
+          )}
+
           <DreamCard
             dream={dream}
             picture={note ? undefined : <DreamPicture dream={dream} controls onDream={show} />}
@@ -166,6 +210,19 @@ export function Entry() {
             </section>
           )}
 
+          {!note && (
+            <button
+              className="btn btn-quiet"
+              onClick={() => {
+                setRetell(false);
+                setEditing(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              Eintrag korrigieren
+            </button>
+          )}
+
           <DeleteButton
             label={note ? "Nachtnotiz löschen" : "Eintrag löschen"}
             onDelete={() => remove(dream.id, note ? "Nachtnotiz" : `„${dream.title || "Traum"}“`)}
@@ -175,6 +232,8 @@ export function Entry() {
             <p className={`dim small ${styles.where}`}>
               Eintrag {all.length - at} von {all.length} · Seitwärts wischen blättert
             </p>
+          )}
+          </>
           )}
           </Fragment>
         </div>

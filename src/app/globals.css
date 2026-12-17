@@ -94,7 +94,8 @@ a {
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -447,6 +448,15 @@ input {
   border: 1px solid var(--glass-edge);
   /* 16px keeps iOS from zooming into the field. */
   font-size: 1rem;
+}
+
+textarea.field {
+  display: block;
+  min-height: 6rem;
+  line-height: 1.5;
+  resize: vertical;
+  /* Grows with the text where the browser can, so the page scrolls, not the field. */
+  field-sizing: content;
 }
 
 .field::placeholder {

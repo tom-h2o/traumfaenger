@@ -10,6 +10,7 @@ import {
   rewriteSigns,
   saveDream,
   setNight,
+  updateDream,
 } from "@/lib/server/journal";
 import { drawPicture, removePicture } from "@/lib/server/pictures";
 import { loadSettings } from "@/lib/server/settings";
@@ -98,6 +99,36 @@ export const POST = api(async ({ request, origin }) => {
   });
 
   return json({ dream, complete: draft !== null, drawing });
+});
+
+const words = z.string().trim().min(1).max(200);
+const keywords = z.array(words).max(50);
+
+const Edit = z.object({
+  id: z.uuid(),
+  title: words.optional(),
+  summary: z.string().trim().max(5_000).optional(),
+  transcript: transcriptSchema.trim().min(1).optional(),
+  people: keywords.optional(),
+  places: keywords.optional(),
+  feelings: keywords.optional(),
+  oddities: keywords.optional(),
+  lucid: z.boolean().optional(),
+});
+
+/** Corrects an entry by hand. Fields left out keep what is stored. */
+export const PATCH = api(async ({ request }) => {
+  const { id, ...changes } = await parseBody(request, Edit);
+  const dream = await updateDream(id, changes);
+  if (!dream) throw new HttpError(404, "Dieser Traum wurde nicht gefunden.");
+  after(async () => {
+    try {
+      await rewriteSigns(await listDreams());
+    } catch (error) {
+      console.error("Traumzeichen konnten nicht aktualisiert werden", error);
+    }
+  });
+  return json({ dream });
 });
 
 /** Deletes a dream or a night note for good, with its picture. */
