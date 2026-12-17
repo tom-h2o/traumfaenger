@@ -155,6 +155,6 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
 **Interfaces:**
 - Produces: workflow `Prüfen`, on `push` and `pull_request`, `ubuntu-latest`, `actions/setup-node` with `node-version: 22` and `cache: npm`; steps `npm ci`, `npm run lint`, `npx tsc --noEmit`, `npm test`, `npm run build`. No secrets: the build needs none (verified 2026-12-17: `npm run build` succeeds without env vars in 15 s).
 
-- [ ] **Step 1: Run the same five commands locally** in that order → all exit 0.
-- [ ] **Step 2: Write the workflow and README line.**
-- [ ] **Step 3: Commit and push** "CI: Lint, Typen, Tests und Build bei jedem Push"; then `gh api repos/tom-h2o/traumfaenger/actions/runs?branch=claude/loving-sagan-wsiq4g&per_page=1` → `conclusion: "success"`.
+- [x] **Step 1: Run the same five commands locally** in that order → all exit 0.
+- [x] **Step 2: Write the workflow and README line.**
+- [x] **Step 3: Commit and push** "CI: Lint, Typen, Tests und Build bei jedem Push"; then `gh api repos/tom-h2o/traumfaenger/actions/runs?branch=claude/loving-sagan-wsiq4g&per_page=1` → `conclusion: "success"`. — done on 2026-12-17 (commit 25cc695, check green on both branches).
