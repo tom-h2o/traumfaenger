@@ -79,8 +79,8 @@ describe("uploadWaiting", () => {
 
   it("keeps every recording when there is no connection", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
-    await record("a", "p1");
-    await record("b", "p2");
+    await record("a", "p1", { order: 0 });
+    await record("b", "p2", { order: 1 });
 
     const failure = await uploadWaiting().catch((error: unknown) => error);
 

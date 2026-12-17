@@ -11,8 +11,7 @@ import { ConfigError, isProduction } from "./env";
  */
 
 const hasBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
-// TRAUM_DATA_DIR lets tests use a directory of their own.
-const localDir = process.env.TRAUM_DATA_DIR || path.join(process.cwd(), ".data");
+const localDir = path.join(process.cwd(), ".data");
 
 function assertAvailable() {
   if (!hasBlob && isProduction) {

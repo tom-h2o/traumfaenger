@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dream } from "../../factories";
 import { freshData } from "../../server";
 
@@ -11,6 +11,8 @@ beforeEach(async () => {
   await freshData();
   journal = await import("@/lib/server/journal");
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 const told = (overrides = {}) =>
   dream({

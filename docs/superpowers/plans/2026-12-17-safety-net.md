@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- The app is in daily use: no change to runtime behaviour in production. The only source change allowed is the `TRAUM_DATA_DIR` override in Task 3, which affects the local development backend only.
+- The app is in daily use: no change to runtime behaviour in production, and no source change for the tests' sake. (Task 3 first added a `TRAUM_DATA_DIR` override; it made Turbopack trace the whole project into the server bundle, so it was taken out again and the tests mock `process.cwd()` instead.)
 - Do not rename Sheet tabs, Sheet columns, the IndexedDB name `traumfaenger`/version `1`, or any page URL (iOS Shortcuts open `/morgen`, `/fluestern?los=1`, `/nacht`).
 - New dependencies are devDependencies only: `vitest@^5.1.2`, `fake-indexeddb@^6.2.9`, and `@types/node` raised from `^20` to `^22` (Vitest 5 requires it). Nothing else.
 - Tests must never reach the live Sheet or Blob store: the Vitest config sets `GOOGLE_SERVICE_ACCOUNT_JSON`, `BLOB_READ_WRITE_TOKEN` and `BLOB_STORE_ID` to `""`.
@@ -89,11 +89,10 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
 ### Task 3: Sheet table layer (local backend)
 
 **Files:**
-- Modify: `src/lib/server/tables.ts` (`localFile`), `src/lib/server/store.ts` (`localDir`)
 - Test: `tests/lib/server/tables.test.ts`, helper `tests/server.ts`
 
 **Interfaces:**
-- Produces: both modules resolve their directory as `process.env.TRAUM_DATA_DIR || path.join(process.cwd(), ".data")` (unset → unchanged behaviour). `tests/server.ts` exports `freshData(): Promise<string>`: makes a temp dir with `mkdtemp`, sets `TRAUM_DATA_DIR`, calls `vi.resetModules()` so module-level caches (`headers`, `turns`) start empty; also `readTables(dir)` / `writeTables(dir, data)` to edit `tables.json` the way a person edits the Sheet. Tests import `@/lib/server/tables` dynamically after `freshData()`.
+- Produces: `tests/server.ts` exports `freshData(): Promise<string>`: makes a temp dir with `mkdtemp`, mocks `process.cwd()` to return it (tests restore mocks after each), calls `vi.resetModules()` so module-level caches (`headers`, `turns`) start empty; also `readTables(dir)` / `writeTables(dir, data)` to edit `tables.json` the way a person edits the Sheet. Tests import `@/lib/server/tables` dynamically after `freshData()`.
 
 - [x] **Step 1: Implement the override** in both files first, so no test can ever write into the real `.data/`.
 - [x] **Step 2: Write tests** (each also asserts `tables.json` was created inside the temp dir):

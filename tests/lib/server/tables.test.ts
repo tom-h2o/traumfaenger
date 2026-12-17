@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { freshData, readTables, tablesFile, writeTables } from "../../server";
 
 type Tables = typeof import("@/lib/server/tables");
@@ -14,6 +14,8 @@ beforeEach(async () => {
   dir = await freshData();
   tables = await import("@/lib/server/tables");
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 /** Every test also proves it wrote into its own directory, never into .data/. */
 const wroteHere = () => expect(existsSync(tablesFile(dir))).toBe(true);
