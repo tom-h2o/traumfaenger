@@ -1,0 +1,19 @@
+/* The long texts of an entry read a step smaller than its summary. */
+.text {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* Folded: three lines that fade out, the whole of them a place to tap. */
+.folded {
+  max-height: calc(3 * 1.5em);
+  overflow: hidden;
+  cursor: pointer;
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent);
+}
+
+.toggle {
+  align-self: flex-start;
+}

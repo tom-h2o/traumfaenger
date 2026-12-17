@@ -10,7 +10,7 @@ import { REFERENCE_IMAGE } from "./reference-image";
 import { readFileBytes, removeFile, writeFileBytes, type StoredFile } from "./store";
 import { recordUsage } from "./usage";
 
-const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL ?? "gemini-nano-banana-2.1";
+const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL ?? "gemini-nano-banana-3";
 
 /** Added to every picture, so all of them look like pages of one diary. */
 const STYLE = "feine Bernstein-Linien auf Nachthimmel, wie eine Tagebuchskizze";

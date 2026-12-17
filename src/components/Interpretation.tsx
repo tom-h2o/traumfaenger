@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { postJson } from "@/lib/client/api";
 import type { Dream } from "@/lib/dream";
+import { Fold } from "./Fold";
 
 /**
  * The reading of a dream. Written only when asked for, kept apart from the
@@ -28,7 +29,7 @@ export function Interpretation({ dream, onDream }: { dream: Dream; onDream: (dre
           <h2>Deutung</h2>
           <p className="dim small">Eine Spekulation, kein Befund.</p>
         </div>
-        <p style={{ whiteSpace: "pre-wrap" }}>{dream.interpretation}</p>
+        <Fold text={dream.interpretation} />
         <button className="btn btn-quiet" onClick={ask} disabled={state === "busy"}>
           {state === "busy" ? "Schreibe …" : "Andere Deutung"}
         </button>

@@ -12,6 +12,7 @@ import { useSwipeSideways } from "@/lib/client/swipe";
 import { isNightNote, isUnwritten, type Dream } from "@/lib/dream";
 import { Sheet } from "@/components/Sheet";
 import { Failed } from "@/components/Failed";
+import { Fold } from "@/components/Fold";
 import styles from "./Entry.module.css";
 
 type State = { name: "loading" | "missing" | "failed" } | { name: "ready"; dream: Dream };
@@ -161,9 +162,7 @@ export function Entry() {
           {dream.transcript && (
             <section className="card stack">
               <h2>Was du erzählt hast</h2>
-              <p className="dim" style={{ whiteSpace: "pre-wrap" }}>
-                {dream.transcript}
-              </p>
+              <Fold text={dream.transcript} className="dim" />
             </section>
           )}
 
