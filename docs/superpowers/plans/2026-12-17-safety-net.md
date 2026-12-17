@@ -126,7 +126,7 @@ Put a `dream(overrides: Partial<Dream>): Dream` factory with all-empty fields in
 - [x] **Step 2: Run** `npm test` → pass (a failure is a real finding: report it, don't change `src/`).
 - [x] **Step 3: Commit** "Tests: Träume und Nächte im Tagebuch".
 
-**Finding (2026-12-17, not fixed):** a whisper that is sent again after the morning dream has taken it over adds a second night-note row. `addNightNote` looks for an open note or the whisper's own ID, and after `saveDream(…, { takeNightNote: true })` the row carries the dream's ID and a title, so neither matches. The result is a duplicate note card that morning, not a lost dream. Left for the owner to decide.
+**Finding (2026-12-17, fixed the same day on the owner's request):** a whisper that is sent again after the morning dream has taken it over adds a second night-note row. `addNightNote` looks for an open note or the whisper's own ID, and after `saveDream(…, { takeNightNote: true })` the row carries the dream's ID and a title, so neither matches. The result is a duplicate note card that morning, not a lost dream. `addNightNote` now also treats words already noted in any row of that date as known.
 
 ### Task 5: Offline queue upload
 

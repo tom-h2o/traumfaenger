@@ -70,6 +70,27 @@ describe("addNightNote", () => {
     expect(dreams[0].nightNote).toBe("Boot\nSturm");
   });
 
+  it("does not add the note again when a whisper is sent after the morning took it over", async () => {
+    await journal.addNightNote({ id: "n1", date: DATE, text: "Boot" });
+    await journal.saveDream(told({ id: "b" }), { takeNightNote: true });
+
+    await journal.addNightNote({ id: "n1", date: DATE, text: "Boot" });
+
+    const dreams = await journal.listDreams();
+    expect(dreams).toHaveLength(1);
+    expect(dreams[0]).toMatchObject({ id: "b", nightNote: "Boot" });
+  });
+
+  it("still keeps a new whisper after the morning", async () => {
+    await journal.addNightNote({ id: "n1", date: DATE, text: "Boot" });
+    await journal.saveDream(told({ id: "b" }), { takeNightNote: true });
+
+    await journal.addNightNote({ id: "n2", date: DATE, text: "Sturm" });
+
+    const notes = (await journal.listDreams()).map((dream) => dream.nightNote).sort();
+    expect(notes).toEqual(["Boot", "Sturm"]);
+  });
+
 });
 
 describe("nights", () => {

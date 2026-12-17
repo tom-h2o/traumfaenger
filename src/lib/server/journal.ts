@@ -206,8 +206,14 @@ export async function addNightNote(input: { id: string; date: string; text: stri
     imagePrompt: "",
     relation: "",
   };
-  // The same recording may arrive twice after a dropped connection.
-  if (!rows.some((row) => row.values.ID === input.id)) {
+  // The same recording may arrive twice after a dropped connection, and the
+  // second time a dream of that morning may already have taken its words over.
+  const known = rows.some(
+    (row) =>
+      row.values.ID === input.id ||
+      (row.values.Datum === input.date && row.values.Nachtnotiz.includes(input.text)),
+  );
+  if (!known) {
     await appendRow(DREAMS, DREAM_COLUMNS, dreamToRow(dream));
   }
   return dream;
