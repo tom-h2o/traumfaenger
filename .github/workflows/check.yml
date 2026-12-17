@@ -1,0 +1,23 @@
+# Checks every push before anything goes live: production is released from
+# main only, and only after this check is green.
+name: Prüfen
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      # Needs no secrets: every page is a static shell, data comes from /api at runtime.
+      - run: npm run build

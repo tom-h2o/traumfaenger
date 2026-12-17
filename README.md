@@ -56,6 +56,16 @@ TRAUM_MOCK_AI=1 SETUP_CODE=test npm run dev
 
 Ohne Google- und Blob-Zugang speichert die Entwicklungsversion in `.data/`. Mit `TRAUM_MOCK_AI=1` antwortet sie mit festen Beispieltexten, sodass der ganze Ablauf ohne Schlüssel durchspielbar ist.
 
+Tests laufen mit:
+
+```bash
+npm test
+```
+
+## Auslieferung
+
+Vercel liefert nur den Branch `main` aus. Gearbeitet wird auf einem anderen Branch; jeder Push dort wird von der GitHub-Prüfung „Prüfen“ (Lint, Typen, Tests, Build) geprüft. Erst wenn sie grün ist und die Änderung freigegeben wurde, kommt sie auf `main` und damit in die App.
+
 Nach Änderungen am Logo erzeugt `npm run icons` Symbole und iOS-Startbilder neu. `npm run reference` erzeugt das Referenzbild neu, das den Stil der Traumbilder vorgibt.
 
 ## Aufbau
