@@ -305,7 +305,12 @@ export function play(buffer: AudioBuffer, volume = 1): Playback {
 
 // --- Microphone level -------------------------------------------------------
 
-export type Meter = { level: () => number; close: () => void };
+export type Meter = {
+  level: () => number;
+  /** False while the audio context is paused: the level then reads 0 whatever is said. */
+  measuring: () => boolean;
+  close: () => void;
+};
 
 // Whispering in bed sits far below normal speech, so the scale starts low.
 const QUIET = 0.004;
@@ -335,6 +340,7 @@ export function meter(stream: MediaStream): Meter | null {
         const scaled = (loudness - QUIET) / (LOUD - QUIET);
         return Math.sqrt(Math.min(1, Math.max(0, scaled)));
       },
+      measuring: () => (audio.state as string) === "running",
       close() {
         source.disconnect();
         analyser.disconnect();

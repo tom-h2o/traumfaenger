@@ -14,6 +14,7 @@ import { audioMode, chime, keepClipsReady, unlockAudio } from "@/lib/client/audi
 import { useAwake } from "@/lib/client/awake";
 import { saveDream, transcribe, type SavedDream } from "@/lib/client/dreams";
 import { enqueue, removeDream } from "@/lib/client/queue";
+import { withoutSilentTail } from "@/lib/client/heard";
 import { whenQuiet, type Verdict } from "@/lib/client/quiet";
 import { Recorder, recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings, currentSettings } from "@/lib/client/settings";
@@ -375,10 +376,13 @@ export function Morning() {
       // When the silence ended it, the last piece was recorded while the words
       // were being checked, after the person had already finished. If the
       // microphone heard nothing in it, it is left out: speech recognition
-      // handed near silence may write sentences nobody said.
-      const pieces = verdict
-        ? current.pieces.filter((piece, index) => index < current.checked || !current.recorder.silent(piece))
-        : current.pieces;
+      // handed near silence may write sentences nobody said. Not after the
+      // time limit, and not when the watch has proved it cannot hear this
+      // microphone.
+      const pieces =
+        verdict && verdict.reason !== "limit" && !current.deaf
+          ? withoutSilentTail(current.pieces, current.checked, (piece) => current.recorder.silent(piece))
+          : current.pieces;
       const text = await textOf(current, pieces);
 
       if (now.question === null) {

@@ -46,6 +46,7 @@ export class Recorder {
     });
     this.meter?.close();
     this.meter = meter(this.stream);
+    this.heard.distrust();
   }
 
   /** How loud the microphone is right now, from 0 to 1. Zero while not recording. */
@@ -63,7 +64,12 @@ export class Recorder {
     if (this.recorder) return;
     this.onSegment = onSegment;
     this.startSegment();
-    this.listening = setInterval(() => this.heard.listen(this.meter?.level() ?? 0), TICK_MS);
+    this.listening = setInterval(() => {
+      // Without a meter, or while it is paused, a quiet reading proves nothing.
+      const meter = this.meter;
+      const loudness = meter ? meter.level() : null;
+      this.heard.listen(meter?.measuring() ? loudness : null);
+    }, TICK_MS);
   }
 
   /**
