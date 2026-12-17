@@ -372,7 +372,14 @@ export function Morning() {
       // Nobody tapped, so a tone says that the app has stopped listening. It
       // comes after the recording has ended and so stays out of it.
       if (verdict) chime("taken");
-      const text = await textOf(current, current.pieces);
+      // When the silence ended it, the last piece was recorded while the words
+      // were being checked, after the person had already finished. If the
+      // microphone heard nothing in it, it is left out: speech recognition
+      // handed near silence may write sentences nobody said.
+      const pieces = verdict
+        ? current.pieces.filter((piece, index) => index < current.checked || !current.recorder.silent(piece))
+        : current.pieces;
+      const text = await textOf(current, pieces);
 
       if (now.question === null) {
         if (!text) {

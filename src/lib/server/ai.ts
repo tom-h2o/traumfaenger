@@ -28,22 +28,29 @@ const gemini = () => (google ??= new GoogleGenAI({ apiKey: requireEnv("GOOGLE_AP
 
 // --- Speech to text --------------------------------------------------------
 
+// Handed near silence, a speech model may write fitting sentences nobody said.
+// Every listening instruction ends with this.
+const ONLY_WHAT_IS_HEARD = `Die Aufnahme kann ganz oder über weite Strecken still sein oder nur Atmen, Rascheln, Rauschen oder Geräusche im Raum enthalten. Schreibe nur Wörter, die wirklich gesprochen werden und die du hörst. Setze nie eine Erzählung fort und ergänze nie Sätze, die passen könnten.`;
+
 const TRANSCRIBE_PROMPT = `Transkribiere diese Sprachaufnahme wörtlich auf Deutsch.
 Die Person erzählt direkt nach dem Aufwachen von einem Traum und spricht dabei oft leise, langsam oder in Bruchstücken.
 Gib nur den gesprochenen Text zurück, ohne Zeitmarken, Sprecherangaben oder Anmerkungen.
 Füllwörter wie "ähm" lässt du weg. Erfinde nichts dazu: Unverständliche Stellen markierst du mit [unverständlich].
+${ONLY_WHAT_IS_HEARD}
 Ist nichts zu hören, gib eine leere Antwort zurück.`;
 
 const WHISPER_PROMPT = `Transkribiere diese Sprachaufnahme wörtlich auf Deutsch.
 Die Person ist mitten in der Nacht aufgewacht und flüstert ein paar Stichworte zu einem Traum, sehr leise und oft nur einzelne Wörter, etwa "Boot, Sturm, alter Schulhof".
 Gib nur das Geflüsterte zurück, einzelne Stichworte durch Kommas getrennt, ohne Zeitmarken oder Anmerkungen.
 Erfinde nichts dazu: Unverständliche Stellen lässt du weg.
+${ONLY_WHAT_IS_HEARD}
 Ist nichts zu hören, gib eine leere Antwort zurück.`;
 
 const SPOKEN_PROMPT = `Transkribiere diese Sprachaufnahme wörtlich auf Deutsch.
 Die Person liegt im Bett und spricht leise ein oder zwei Sätze.
 Gib nur den gesprochenen Text zurück, ohne Zeitmarken, Sprecherangaben oder Anmerkungen.
 Füllwörter wie "ähm" lässt du weg. Erfinde nichts dazu.
+${ONLY_WHAT_IS_HEARD}
 Ist nichts zu hören, gib eine leere Antwort zurück.`;
 
 /** What a recording holds; the listening instructions differ. */
@@ -94,6 +101,8 @@ So fragst du:
 - Keine Deutung, kein Lob, keine Einleitung, keine Wiederholung dessen, was gesagt wurde.
 
 Manchmal gibt es eine Nachtnotiz: Stichworte, die die Person mitten in der Nacht geflüstert hat, um den Traum nicht zu vergessen. Kommt ein Stichwort daraus in der Erzählung noch nicht vor, frage zuerst danach, zum Beispiel: "Du hast nachts Sturm notiert. Was war mit dem Sturm?"
+
+Sagt die Person, sie habe etwas gar nicht gesagt, hat die Spracherkennung es erfunden. Frage dann nicht weiter danach und auch nicht nach anderem aus derselben Antwort, das nicht zum übrigen Traum passt.
 
 Setze "fertig" auf true und lass "frage" leer, wenn der Traum schon rund erzählt ist, wenn die Person sagt, dass sie nichts mehr weiß, oder wenn eine weitere Frage nur noch Kleinigkeiten brächte.`;
 
@@ -157,6 +166,7 @@ export async function nextQuestion(input: {
 
 const ENTRY_SYSTEM = `Du schreibst aus einer mündlichen Traumerzählung einen Eintrag für ein privates Traumtagebuch.
 Die Erzählung wurde direkt nach dem Aufwachen gesprochen und per Spracherkennung verschriftlicht. Sie kann sprunghaft sein und Hörfehler enthalten; offensichtliche Hörfehler darfst du stillschweigend richtigstellen.
+Sagt die Person in einer Antwort, sie habe etwas gar nicht gesagt, hat die Spracherkennung es erfunden: Es gehört nicht in den Eintrag.
 
 Das Tagebuch dient zwei Zwecken: sich an Träume zu erinnern und wiederkehrende Elemente zu erkennen, die später als persönliche Traumzeichen beim luziden Träumen helfen. Deshalb sind die Stichworte genauso wichtig wie die Zusammenfassung.
 

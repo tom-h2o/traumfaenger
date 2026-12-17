@@ -6,6 +6,8 @@
  */
 
 import { meter, type Meter } from "./audio";
+import { HeardLog } from "./heard";
+import { TICK_MS } from "./quiet";
 
 // Two minutes stay below the limit even if a browser ignores the bitrate hint.
 const SEGMENT_MS = 2 * 60 * 1000;
@@ -25,6 +27,8 @@ export class Recorder {
   private onSegment: ((audio: Blob) => void) | null = null;
   private segmentDone: Promise<void> = Promise.resolve();
   private meter: Meter | null = null;
+  private heard = new HeardLog();
+  private listening: ReturnType<typeof setInterval> | null = null;
 
   /**
    * `whisper` leaves the noise filter off: it is made for a normal voice and
@@ -59,6 +63,16 @@ export class Recorder {
     if (this.recorder) return;
     this.onSegment = onSegment;
     this.startSegment();
+    this.listening = setInterval(() => this.heard.listen(this.meter?.level() ?? 0), TICK_MS);
+  }
+
+  /**
+   * True for a piece in which the microphone, known to hear speech, heard no
+   * sound at all. Sent to speech recognition, such a piece may come back
+   * with sentences nobody said.
+   */
+  silent(audio: Blob): boolean {
+    return this.heard.silent(audio);
   }
 
   private startSegment(): void {
@@ -68,12 +82,14 @@ export class Recorder {
       audioBitsPerSecond: BITS_PER_SECOND,
     });
     const chunks: Blob[] = [];
+    const piece = this.heard.begin();
     recorder.ondataavailable = (event) => {
       if (event.data.size > 0) chunks.push(event.data);
     };
     this.segmentDone = new Promise((resolve) => {
       recorder.onstop = () => {
         const audio = new Blob(chunks, { type: (recorder.mimeType || mimeType || "audio/mp4").split(";")[0] });
+        this.heard.file(piece, audio);
         if (audio.size > 0) this.onSegment?.(audio);
         resolve();
       };
@@ -105,6 +121,8 @@ export class Recorder {
   async stop(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.listening) clearInterval(this.listening);
+    this.listening = null;
     const recorder = this.recorder;
     this.recorder = null;
     if (recorder && recorder.state !== "inactive") recorder.stop();

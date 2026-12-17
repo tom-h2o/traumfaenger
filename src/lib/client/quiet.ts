@@ -34,7 +34,7 @@ export type Verdict = {
   reason: "quiet" | "unsure" | "limit";
 };
 
-const TICK_MS = 100;
+export const TICK_MS = 100;
 /** The least loudness (0 to 1) that can be speech rather than the room. */
 const LEAST = 0.12;
 /** How far above the room's own level speech must rise. */
@@ -44,6 +44,36 @@ const HOLD_MS = 300;
 /** After only a little speech, silence has to last this many times longer. */
 const FAINT = 2;
 const HEARD_SECONDS = 0.5;
+
+/** How readily a sound counts as speech. Lower values hear more, breathing included. */
+export type Sensitivity = {
+  /** The least loudness (0 to 1) that can count. */
+  least: number;
+  /** How far above the room's own level it must rise. */
+  aboveRoom: number;
+  /** How long, in milliseconds, it must hold. */
+  holdMs: number;
+};
+
+/**
+ * Tells speech from the room's own sound, given one loudness reading (0 to 1)
+ * every 100 ms. True while somebody seems to be speaking.
+ */
+export function speechDetector(
+  { least, aboveRoom, holdMs }: Sensitivity = { least: LEAST, aboveRoom: ABOVE_ROOM, holdMs: HOLD_MS },
+): (loudness: number) => boolean {
+  let room = 1;
+  /** Rises while it is loud and falls while it is not: short noises never get far. */
+  let run = 0;
+  return (loudness) => {
+    // The room's level: follows downwards at once, upwards only slowly, so
+    // that a fan or the street does not pass for speech.
+    room = Math.min(loudness, room + 0.002);
+    const loud = loudness > Math.max(least, room + aboveRoom);
+    run = loud ? Math.min(run + TICK_MS, holdMs * 2) : Math.max(0, run - TICK_MS / 2);
+    return run >= holdMs;
+  };
+}
 
 /**
  * Calls `onDone` once, when the speaker seems to have fallen silent. Returns a
@@ -56,9 +86,7 @@ export function whenQuiet(
 ): () => void {
   const needed = (options.heard ?? HEARD_SECONDS) * 1000;
   const started = Date.now();
-  let room = 1;
-  /** Rises while it is loud and falls while it is not: short noises never get far. */
-  let run = 0;
+  const speaking = speechDetector();
   /** Speech so far, in milliseconds. Fades in silence, so that scattered noises do not add up. */
   let spoken = 0;
   let any = false;
@@ -67,13 +95,7 @@ export function whenQuiet(
 
   const timer = setInterval(() => {
     const now = Date.now();
-    const loudness = level();
-    // The room's level: follows downwards at once, upwards only slowly, so
-    // that a fan or the street does not pass for speech.
-    room = Math.min(loudness, room + 0.002);
-    const loud = loudness > Math.max(LEAST, room + ABOVE_ROOM);
-    run = loud ? Math.min(run + TICK_MS, HOLD_MS * 2) : Math.max(0, run - TICK_MS / 2);
-    if (run >= HOLD_MS) {
+    if (speaking(level())) {
       spoken += TICK_MS;
       lastSpoke = now;
       any = true;
