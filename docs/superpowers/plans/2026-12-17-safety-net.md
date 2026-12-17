@@ -14,7 +14,7 @@
 
 - The app is in daily use: no change to runtime behaviour in production. The only source change allowed is the `TRAUM_DATA_DIR` override in Task 3, which affects the local development backend only.
 - Do not rename Sheet tabs, Sheet columns, the IndexedDB name `traumfaenger`/version `1`, or any page URL (iOS Shortcuts open `/morgen`, `/fluestern?los=1`, `/nacht`).
-- New dependencies are devDependencies only: `vitest@^5.1.2`, `fake-indexeddb@^6.2.9`. Nothing else.
+- New dependencies are devDependencies only: `vitest@^5.1.2`, `fake-indexeddb@^6.2.9`, and `@types/node` raised from `^20` to `^22` (Vitest 5 requires it). Nothing else.
 - Tests must never reach the live Sheet or Blob store: the Vitest config sets `GOOGLE_SERVICE_ACCOUNT_JSON`, `BLOB_READ_WRITE_TOKEN` and `BLOB_STORE_ID` to `""`.
 - Tests run with `TZ=Europe/Berlin` (the owner's zone; date logic is local-time).
 - Node 22 (Vitest 5 needs `^22.12.0`; this environment has 22.23.5).
@@ -40,7 +40,7 @@
 **Interfaces:**
 - Produces: `npm test`; alias `@/` → `src/`; alias `server-only` → `tests/stubs/server-only.ts` (empty module, `export {}`); `process.env.TZ = "Europe/Berlin"` set at the top of `vitest.config.ts`; `test.env` blanking the three credential variables above; `test.environment: "node"`; `test.include: ["tests/**/*.test.ts"]`.
 
-- [ ] **Step 1: Install** `npm i -D vitest@^5.1.2 fake-indexeddb@^6.2.9`, add the `test` script, write the config and stub.
+- [x] **Step 1: Install** — done on 2026-12-17 with the transcription fix: Vitest, `@types/node@^22`, `test` script, `vitest.config.ts`, `tests/stubs/server-only.ts`. Only `npm i -D fake-indexeddb@^6.2.9` remains (needed in Task 5).
 
 - [ ] **Step 2: Write `tests/lib/dream.test.ts`** against `src/lib/dream.ts`:
 
