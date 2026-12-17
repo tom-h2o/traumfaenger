@@ -281,6 +281,7 @@ export default function Page() {
               "Stimme: Wähle eine Stimme und hör sie dir vorher an.",
               "Sprachausgabe: an oder aus, getrennt für Morgen, Abend und Nacht, jeweils mit eigenem Tempo. Ist sie aus, zeigt die App die Texte nur an.",
               "Morgenansage, Standardübung für die Nacht und Traumbilder lassen sich ebenfalls ein- und ausschalten.",
+              "Realitätschecks: Dreimal am Tag, zwischen 9 und 21 Uhr und zu zufälligen Zeiten, fragt eine kurze Mitteilung, ob du gerade träumst. Schau dann wirklich nach, etwa auf deine Hände. Das geht nur in der App vom Home-Bildschirm und gilt für das Gerät, auf dem du es einschaltest. „Probe schicken“ zeigt, ob es ankommt.",
               "Die festen Audiotexte, also Ansagen und Übungen, erzeugt die App von selbst für deine Stimme und merkt sie sich auf dem Handy. Im Admin-Bereich kannst du sie vorab erzeugen und anhören.",
               "Dort findest du auch den Verbrauch des Monats, deine Passkeys, einen neuen Wiederherstellungscode und den Export aller Daten als Datei.",
             ]}

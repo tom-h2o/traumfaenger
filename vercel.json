@@ -1,4 +1,16 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["fra1"]
+  "regions": ["fra1"],
+  "functions": {
+    "src/app/api/reality-check/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "realitaetschecks": {
+      "schedule": "*/15 9-20 * * *",
+      "timezone": "Europe/Berlin",
+      "function": "api/reality-check"
+    }
+  }
 }

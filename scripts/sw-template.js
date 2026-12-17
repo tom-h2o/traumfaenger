@@ -120,3 +120,33 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fromCacheThenNetwork(ASSETS, url.pathname, request));
   }
 });
+
+// --- Notifications ------------------------------------------------------------
+
+self.addEventListener("push", (event) => {
+  let message = { title: "Traumfänger", body: "" };
+  try {
+    message = { ...message, ...event.data.json() };
+  } catch {
+    // A message without readable content still says something.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title, {
+      body: message.body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      // A newer check replaces one still showing.
+      tag: "realitaetscheck",
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((open) => {
+      const app = open.find((client) => new URL(client.url).origin === self.location.origin);
+      return app ? app.focus() : self.clients.openWindow("/");
+    }),
+  );
+});

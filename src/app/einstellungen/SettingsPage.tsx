@@ -17,6 +17,7 @@ import {
 } from "@/lib/settings";
 import styles from "./Settings.module.css";
 import { Sheet } from "@/components/Sheet";
+import { RealityChecks } from "@/components/RealityChecks";
 
 type VoiceOption = { id: string; name: string; gender: string; description: string; german: boolean };
 
@@ -311,6 +312,8 @@ export function SettingsPage() {
           />
         </div>
       </section>
+
+      <RealityChecks />
 
       <nav className="stack" aria-label="Weiteres">
         <a href="/admin" className="btn btn-tonal btn-wide">
