@@ -27,6 +27,7 @@
   opacity: 0.7;
 }
 
+/* Keep the lower colours in step with the page background in globals.css. */
 .sky[data-mode="abend"] {
   background: linear-gradient(180deg, #080a17 0%, #121633 100%);
 }

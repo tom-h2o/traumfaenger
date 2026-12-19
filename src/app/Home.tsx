@@ -240,14 +240,23 @@ export function Home() {
           <BackAsleep date={localDate()} brief />
         )}
 
-        <div className={`row ${styles.links}`}>
-          <a href="/traeume" className="btn btn-plain">
+        {/* One in each half of the screen, so that the thread of the night runs between them. */}
+        <nav className={styles.links} aria-label="Weiteres">
+          <a href="/traeume" className={`btn btn-quiet ${styles.link}`}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M12 6.5C10.2 5.2 7.6 4.6 4 4.75v13.5c3.6-.15 6.2.45 8 1.75m0-13.5c1.8-1.3 4.4-1.9 8-1.75v13.5c-3.6-.15-6.2.45-8 1.75m0-13.5V20" />
+            </svg>
             Tagebuch
           </a>
-          <a href="/einstellungen" className="btn btn-plain">
+          <a href="/einstellungen" className={`btn btn-quiet ${styles.link}`}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <path d="M4 7h9m4 0h3M4 17h3m4 0h9" />
+              <circle cx="15" cy="7" r="2" />
+              <circle cx="9" cy="17" r="2" />
+            </svg>
             Einstellungen
           </a>
-        </div>
+        </nav>
       </div>
     </main>
   );
