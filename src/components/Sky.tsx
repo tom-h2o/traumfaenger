@@ -18,7 +18,7 @@ const STARS: [number, number, number, number][] = [
 /** The night sky behind every screen: gradient plus a few slowly twinkling stars. */
 export function Sky({ mode = "standard" }: { mode?: SkyMode }) {
   return (
-    <div className={styles.sky} data-mode={mode} aria-hidden="true">
+    <div className={styles.sky} data-mode={mode} data-sky={mode} aria-hidden="true">
       {STARS.map(([left, top, size, seconds], index) => (
         <span
           key={index}
