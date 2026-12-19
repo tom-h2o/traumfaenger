@@ -373,12 +373,12 @@ export function WeekReview() {
             nenne neue und wiederkehrende Traumzeichen und stelle dir eine Frage. Am Ende steht ein
             Traumzeichen für die nächste Woche.
           </p>
+          <a href="/anleitung#woche" className={`${stage.how} ${stage.howStart}`}>
+            Wie geht das?
+          </a>
           <button className="btn btn-primary btn-wide" onClick={begin}>
             Rückblick beginnen
           </button>
-          <a href="/anleitung#woche" className="btn btn-plain btn-wide">
-            Wie geht das?
-          </a>
         </section>
       )}
 

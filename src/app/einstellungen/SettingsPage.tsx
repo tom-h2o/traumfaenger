@@ -297,17 +297,17 @@ export function SettingsPage() {
       </section>
 
       <section className="card stack">
+        <h2 id="traumbilder">Traumbilder</h2>
         <div className="row spread">
-          <span id="traumbilder">
-            <strong>Traumbilder</strong>
-            <br />
-            <span className="dim small">Zu jedem Traum wird ein Bild gezeichnet</span>
+          <span id="traumbilder-was" className="dim small">
+            Zu jedem Traum wird ein Bild gezeichnet
           </span>
           <button
             className="switch"
             role="switch"
             aria-checked={settings.images}
             aria-labelledby="traumbilder"
+            aria-describedby="traumbilder-was"
             onClick={() => change({ ...settings, images: !settings.images })}
           />
         </div>
