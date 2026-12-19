@@ -228,6 +228,7 @@ export function Entry() {
           )}
 
           <DeleteButton
+            className={styles.delete}
             label={note ? "Nachtnotiz löschen" : "Eintrag löschen"}
             onDelete={() => remove(dream.id, note ? "Nachtnotiz" : `„${dream.title || "Traum"}“`)}
           />

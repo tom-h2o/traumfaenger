@@ -35,11 +35,10 @@ export function RealityChecks() {
   const on = state === "on";
   return (
     <section className="card stack">
+      <h2 id="realitaetschecks">Realitätschecks</h2>
       <div className="row spread">
-        <span id="realitaetschecks">
-          <strong>Realitätschecks</strong>
-          <br />
-          <span className="dim small">Dreimal am Tag, zwischen 9 und 21 Uhr, zu zufälligen Zeiten</span>
+        <span id="realitaetschecks-wann" className="dim small">
+          Dreimal am Tag, zwischen 9 und 21 Uhr, zu zufälligen Zeiten
         </span>
         {(state === "on" || state === "off") && (
           <button
@@ -47,6 +46,7 @@ export function RealityChecks() {
             role="switch"
             aria-checked={on}
             aria-labelledby="realitaetschecks"
+            aria-describedby="realitaetschecks-wann"
             disabled={busy}
             onClick={() => run(on ? turnOff : turnOn)}
           />

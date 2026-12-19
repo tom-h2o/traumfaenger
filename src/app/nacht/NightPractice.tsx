@@ -197,12 +197,11 @@ export function NightPractice() {
             Erst erzählst du leise, woran du dich erinnerst. Dann folgt die Übung {kind}.
           </p>
         </button>
-        <div className={stage.bar}>
-          <a href="/anleitung#nacht" className="btn btn-quiet">
-            Wie geht das?
-          </a>
-          <BackLink className="btn btn-quiet">Schließen</BackLink>
-        </div>
+        {/* As in whisper mode: help out of the thumb's way at the top, the way out alone below. */}
+        <a href="/anleitung#nacht" className={styles.blackHelp}>
+          Wie geht das?
+        </a>
+        <BackLink className={styles.blackLink}>Schließen</BackLink>
       </main>
     );
   }

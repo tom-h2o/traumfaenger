@@ -42,7 +42,12 @@
   padding: 0 0.15rem;
 }
 
+/* A dream's title is in the title face everywhere, as in the diary's list. */
 .title {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 1.2rem;
+  line-height: 1.2;
+  font-variant-numeric: lining-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

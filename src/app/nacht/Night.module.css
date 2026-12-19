@@ -83,6 +83,7 @@
   color: rgba(230, 223, 208, 0.34);
 }
 
+/* Help in the night modes: at the top, out of the thumb's way. */
 .blackHelp {
   position: fixed;
   z-index: 2;

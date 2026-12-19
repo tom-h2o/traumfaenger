@@ -3,6 +3,11 @@
   overflow-x: clip;
 }
 
+/* Some air between correcting an entry and deleting it. */
+.delete {
+  margin-top: 0.75rem;
+}
+
 .where {
   text-align: center;
 }
