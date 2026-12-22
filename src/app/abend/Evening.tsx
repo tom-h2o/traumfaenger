@@ -314,9 +314,8 @@ export function Evening() {
         <div className={`stack fade-in ${stage.guide}`}>
           <h1>Guten Abend</h1>
           <p className="dim">
-            Ein paar Minuten für die Nacht: ein Satz zum Tag, dein Wunschtraum, deine Traumzeichen
-            und eine kurze Übung. Nach dem Start kannst du die Augen schließen: Du antwortest per
-            Stimme, und wenn du nichts mehr sagst, geht es von selbst weiter.
+            Ein paar Minuten für die Nacht. Nach dem Start kannst du die Augen schließen und einfach
+            antworten, es geht von selbst weiter.
           </p>
           <a href="/anleitung#abend" className={stage.how}>
             Wie geht das?

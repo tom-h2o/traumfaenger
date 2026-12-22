@@ -40,6 +40,22 @@ html {
   overscroll-behavior-y: none;
 }
 
+/* iOS sometimes lays out a home-screen app a strip shorter than the screen, at
+   start or after turning the phone. The strip below shows the page's own
+   background, so it takes the colour at the lower edge of the sky. */
+html:has([data-sky="standard"]),
+html:has([data-sky="morgen"]) {
+  background: var(--indigo);
+}
+
+html:has([data-sky="abend"]) {
+  background: #121633;
+}
+
+html:has([data-sky="nacht"]) {
+  background: #05060f;
+}
+
 body {
   margin: 0;
   min-height: 100%;

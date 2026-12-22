@@ -1,3 +1,8 @@
+/* Deleting never looks like the button beside it: plain words in the warning colour. */
+.ask {
+  color: #f0a392;
+}
+
 /* The question takes the whole width, with the two answers side by side beneath it. */
 .confirm {
   flex: 1 1 100%;

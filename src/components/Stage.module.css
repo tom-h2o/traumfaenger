@@ -17,7 +17,9 @@
   gap: 0 0.5rem;
 }
 
-/* The way to the guide's chapter on a mode's first screen. */
+/* The way to the guide's chapter on a mode's first screen: always right under
+   its introduction, before the button that starts it. The night modes, where
+   the whole screen starts, keep it at the top instead (Night.module.css). */
 .how {
   display: inline-flex;
   align-items: center;
@@ -28,6 +30,12 @@
   text-decoration: underline;
   text-decoration-color: var(--glass-edge);
   text-underline-offset: 0.3em;
+}
+
+/* In a left-aligned card the words line up with the text above. */
+.howStart {
+  align-self: flex-start;
+  margin-left: -1rem;
 }
 
 .ring {

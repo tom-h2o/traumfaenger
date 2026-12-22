@@ -12,9 +12,11 @@ const reveal = (node: HTMLDivElement | null) => node?.scrollIntoView({ block: "n
  */
 export function DeleteButton({
   label = "Löschen",
+  className,
   onDelete,
 }: {
   label?: string;
+  className?: string;
   onDelete: () => Promise<void>;
 }) {
   const [state, setState] = useState<"idle" | "asking" | "busy" | "failed">("idle");
@@ -31,13 +33,13 @@ export function DeleteButton({
 
   if (state === "idle") {
     return (
-      <button className="btn btn-quiet" onClick={() => setState("asking")}>
+      <button className={`btn btn-plain ${styles.ask} ${className ?? ""}`} onClick={() => setState("asking")}>
         {label}
       </button>
     );
   }
   return (
-    <div className={styles.confirm} ref={reveal}>
+    <div className={`${styles.confirm} ${className ?? ""}`} ref={reveal}>
       <span className={`small ${state === "failed" ? "error" : "dim"}`} role={state === "failed" ? "alert" : undefined}>
         {state === "failed" ? "Das Löschen hat nicht geklappt." : "Endgültig löschen?"}
       </span>
