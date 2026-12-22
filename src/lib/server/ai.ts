@@ -1,7 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { createPartFromBase64, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { formatDate, type Dream, type FollowUp, type Night } from "@/lib/dream";
@@ -9,10 +8,10 @@ import { HttpError } from "./api";
 import { isProduction, requireEnv } from "./env";
 import { recordUsage } from "./usage";
 
-// A fast model keeps the pause before each follow-up question short; the
-// stronger one writes the entry, where quality matters more than speed.
-const FOLLOW_UP_MODEL = process.env.CLAUDE_FOLLOW_UP_MODEL ?? "claude-haiku-5-5";
-const ENTRY_MODEL = process.env.CLAUDE_ENTRY_MODEL ?? "claude-opus-5-5";
+// The quicker model asks the follow-up questions and writes short sentences;
+// the stronger one writes the entry, where quality matters more than speed.
+const FOLLOW_UP_MODEL = process.env.CLAUDE_FOLLOW_UP_MODEL ?? "claude-sonnet-5-6";
+const ENTRY_MODEL = process.env.CLAUDE_ENTRY_MODEL ?? "claude-opus-5-6";
 const TRANSCRIBE_MODEL = process.env.GEMINI_TRANSCRIBE_MODEL ?? "gemini-3.5-flash";
 
 export const MAX_FOLLOW_UPS = 3;
@@ -22,6 +21,45 @@ const mock = !isProduction && process.env.TRAUM_MOCK_AI === "1";
 
 let anthropic: Anthropic | null = null;
 const claude = () => (anthropic ??= new Anthropic({ apiKey: requireEnv("ANTHROPIC_API_KEY") }));
+
+/** What every structured request gives back, whatever its schema. */
+type Parsed<T> = {
+  model: string;
+  stop_reason: string | null;
+  usage: { input_tokens: number; output_tokens: number };
+  parsed_output: T | null;
+};
+
+/**
+ * Sends a request for structured output and returns what it parsed, or null
+ * when there is nothing to trust: a refusal (after the fallback model, too),
+ * or output that never matched the schema. A second try often succeeds in
+ * that case, so there is one. Usage is noted for every answer that arrives.
+ */
+async function structured<T>(request: () => Promise<Parsed<T>>): Promise<T | null> {
+  for (let attempt = 1; ; attempt++) {
+    const last = attempt >= 2;
+    let response: Parsed<T>;
+    try {
+      response = await request();
+    } catch (error) {
+      // JSON cut short cannot be parsed. Errors from the API itself are something else.
+      const unreadable = error instanceof Anthropic.AnthropicError && !(error instanceof Anthropic.APIError);
+      if (!unreadable) throw error;
+      console.error("Claude-Antwort ließ sich nicht lesen", error);
+      if (last) return null;
+      continue;
+    }
+    recordUsage({
+      service: "Claude",
+      model: response.model,
+      input: response.usage.input_tokens,
+      output: response.usage.output_tokens,
+    });
+    if (response.stop_reason === "schema_enforcement_failed" && !last) continue;
+    return response.stop_reason === "end_turn" ? response.parsed_output : null;
+  }
+}
 
 let google: GoogleGenAI | null = null;
 const gemini = () => (google ??= new GoogleGenAI({ apiKey: requireEnv("GOOGLE_API_KEY") }));
@@ -135,29 +173,29 @@ export async function nextQuestion(input: {
   }
 
   const first = input.followUps.length === 0;
-  const response = await claude().messages.parse({
-    model: FOLLOW_UP_MODEL,
-    max_tokens: 2000,
-    output_config: { effort: "low", format: zodOutputFormat(FollowUpSchema) },
-    system: FOLLOW_UP_SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: `${conversationText(input.transcript, input.followUps, input.nightNote)}\n\n${
-          first
-            ? "Bisher gab es keine Rückfrage. Stelle eine, außer die Person hat ausdrücklich gesagt, dass sie nichts mehr weiß."
-            : `Bisher gab es ${input.followUps.length} von höchstens ${MAX_FOLLOW_UPS} Rückfragen.`
-        }`,
+  const result = await structured(() =>
+    claude().beta.messages.parse({
+      model: FOLLOW_UP_MODEL,
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        effort: "low",
+        format: betaZodOutputFormat(FollowUpSchema),
       },
-    ],
-  });
-  recordUsage({
-    service: "Claude",
-    model: FOLLOW_UP_MODEL,
-    input: response.usage.input_tokens,
-    output: response.usage.output_tokens,
-  });
-  const result = response.parsed_output;
+      system: FOLLOW_UP_SYSTEM,
+      messages: [
+        {
+          role: "user",
+          content: `${conversationText(input.transcript, input.followUps, input.nightNote)}\n\n${
+            first
+              ? "Bisher gab es keine Rückfrage. Stelle eine, außer die Person hat ausdrücklich gesagt, dass sie nichts mehr weiß."
+              : `Bisher gab es ${input.followUps.length} von höchstens ${MAX_FOLLOW_UPS} Rückfragen.`
+          }`,
+        },
+      ],
+    }),
+  );
   if (!result || result.fertig) return null;
   return result.frage.trim() || null;
 }
@@ -263,31 +301,28 @@ Seltsames: ${input.known.oddities.join(", ") || "noch keine"}
 
   // If a safety classifier declines the request, the API retries on its
   // default fallback model within the same call instead of failing the entry.
-  const response = await claude().beta.messages.parse({
-    model: ENTRY_MODEL,
-    max_tokens: 8000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(EntrySchema) },
-    system: ENTRY_SYSTEM,
-    messages: [
-      {
-        role: "user",
-        content: [known, days, conversationText(input.transcript, input.followUps, input.nightNote)]
-          .filter(Boolean)
-          .join("\n\n"),
+  const result = await structured(() =>
+    claude().beta.messages.parse({
+      model: ENTRY_MODEL,
+      max_tokens: 12000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        effort: "medium",
+        format: betaZodOutputFormat(EntrySchema),
       },
-    ],
-  });
-  recordUsage({
-    service: "Claude",
-    model: response.model,
-    input: response.usage.input_tokens,
-    output: response.usage.output_tokens,
-  });
-
-  const result = response.parsed_output;
-  if (response.stop_reason === "refusal" || !result) return null;
+      system: ENTRY_SYSTEM,
+      messages: [
+        {
+          role: "user",
+          content: [known, days, conversationText(input.transcript, input.followUps, input.nightNote)]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+      ],
+    }),
+  );
+  if (!result) return null;
   return {
     title: result.titel.trim(),
     summary: result.zusammenfassung.trim(),
@@ -375,21 +410,22 @@ const PictureSchema = z.object({ bild: z.string() });
 /** Describes a dream's core scene for the drawing, without names. */
 export async function describeScene(dream: Dream): Promise<string> {
   if (mock) return "Ein Haus am Meer, in dessen Flur das Wasser steht. Zwei Gestalten sehen zu.";
-  const response = await claude().messages.parse({
-    model: FOLLOW_UP_MODEL,
-    max_tokens: 2000,
-    output_config: { effort: "low", format: zodOutputFormat(PictureSchema) },
-    system: `Du beschreibst die Kernszene eines Traums für eine Zeichnung: ein bis zwei Sätze, höchstens vierzig Wörter.
+  const result = await structured(() =>
+    claude().beta.messages.parse({
+      model: FOLLOW_UP_MODEL,
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        effort: "low",
+        format: betaZodOutputFormat(PictureSchema),
+      },
+      system: `Du beschreibst die Kernszene eines Traums für eine Zeichnung: ein bis zwei Sätze, höchstens vierzig Wörter.
 Beschreibe nur, was zu sehen ist: Ort, Gestalten, das Seltsame. Die Beschreibung verlässt das private Tagebuch, deshalb enthält sie keine Namen und keine Verwandtschaft ("eine Frau" statt "Mama"), keine Gefühle und keine Angaben zum Zeichenstil.`,
-    messages: [{ role: "user", content: dreamText(dream) }],
-  });
-  recordUsage({
-    service: "Claude",
-    model: FOLLOW_UP_MODEL,
-    input: response.usage.input_tokens,
-    output: response.usage.output_tokens,
-  });
-  return response.parsed_output?.bild.trim() ?? "";
+      messages: [{ role: "user", content: dreamText(dream) }],
+    }),
+  );
+  return result?.bild.trim() ?? "";
 }
 
 // --- Evening: the sentence to fall asleep with -------------------------------
@@ -399,11 +435,17 @@ const IntentionSchema = z.object({ satz: z.string() });
 /** Turns what the person wants to dream about into one sentence to repeat. */
 export async function intentionSentence(wish: string): Promise<string> {
   if (mock) return "Heute Nacht fliege ich über das Meer.";
-  const response = await claude().messages.parse({
-    model: FOLLOW_UP_MODEL,
-    max_tokens: 2000,
-    output_config: { effort: "low", format: zodOutputFormat(IntentionSchema) },
-    system: `Jemand liegt abends im Bett und sagt, wovon er oder sie heute Nacht träumen möchte. Der Text stammt aus einer Spracherkennung und kann Hörfehler enthalten.
+  const result = await structured(() =>
+    claude().beta.messages.parse({
+      model: FOLLOW_UP_MODEL,
+      max_tokens: 4000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        effort: "low",
+        format: betaZodOutputFormat(IntentionSchema),
+      },
+      system: `Jemand liegt abends im Bett und sagt, wovon er oder sie heute Nacht träumen möchte. Der Text stammt aus einer Spracherkennung und kann Hörfehler enthalten.
 
 Formuliere daraus genau einen Satz, den sich die Person beim Einschlafen vorsagen kann:
 - in der Ich-Form und in der Gegenwart, beginnend mit "Heute Nacht"
@@ -411,15 +453,10 @@ Formuliere daraus genau einen Satz, den sich die Person beim Einschlafen vorsage
 - als das, was geschieht, nicht als das, was nicht geschehen soll
 - nah an den eigenen Worten der Person, ohne etwas hinzuzudichten
 Beispiel: "Heute Nacht fliege ich über das Meer."`,
-    messages: [{ role: "user", content: `<wunsch>\n${wish}\n</wunsch>` }],
-  });
-  recordUsage({
-    service: "Claude",
-    model: FOLLOW_UP_MODEL,
-    input: response.usage.input_tokens,
-    output: response.usage.output_tokens,
-  });
-  return response.parsed_output?.satz.trim() ?? "";
+      messages: [{ role: "user", content: `<wunsch>\n${wish}\n</wunsch>` }],
+    }),
+  );
+  return result?.satz.trim() ?? "";
 }
 
 // --- Weekly review ---------------------------------------------------------
@@ -479,28 +516,26 @@ export async function weekOpening(facts: WeekFacts): Promise<WeekOpening> {
       question: "Welcher Moment aus den Träumen dieser Woche ist dir am stärksten geblieben?",
     };
   }
-  const response = await claude().beta.messages.parse({
-    model: ENTRY_MODEL,
-    max_tokens: 8000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(WeekSchema) },
-    system: `${WEEK_SYSTEM}
+  const result = await structured(() =>
+    claude().beta.messages.parse({
+      model: ENTRY_MODEL,
+      max_tokens: 12000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        effort: "medium",
+        format: betaZodOutputFormat(WeekSchema),
+      },
+      system: `${WEEK_SYSTEM}
 
 Schreibe den Auftakt des Rückblicks:
 - zusammenfassung: drei bis fünf Sätze über die Träume der Woche. Was kam vor, was zieht sich durch, wie viele waren es im Vergleich zur Vorwoche. Nenne die neuen und die wiederkehrenden Traumzeichen beim Namen, genau so geschrieben wie angegeben. Keine Deutung.
 - nachtuebung: ein bis zwei Sätze, die Nächte mit und ohne Nachtübung vergleichen (Erinnerung, Klarheit, luzide Träume). Gab es keine Nachtübung oder zu wenige Nächte für einen Vergleich, sag das schlicht, ohne zu drängen.
 - frage: genau eine offene Frage an die Person, die sie in ein, zwei Sätzen mündlich beantworten kann und die an etwas Konkretes aus dieser Woche anknüpft.`,
-    messages: [{ role: "user", content: weekText(facts) }],
-  });
-  recordUsage({
-    service: "Claude",
-    model: response.model,
-    input: response.usage.input_tokens,
-    output: response.usage.output_tokens,
-  });
-  const result = response.parsed_output;
-  if (response.stop_reason === "refusal" || !result) {
+      messages: [{ role: "user", content: weekText(facts) }],
+    }),
+  );
+  if (!result) {
     throw new HttpError(502, "Der Wochenrückblick konnte gerade nicht geschrieben werden.");
   }
   return {
@@ -528,21 +563,25 @@ export async function weekEnding(
       nextSign: candidates[0] ?? "Wasser im Flur",
     };
   }
-  const response = await claude().beta.messages.parse({
-    model: ENTRY_MODEL,
-    max_tokens: 8000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    output_config: { effort: "medium", format: betaZodOutputFormat(WeekEndSchema) },
-    system: `${WEEK_SYSTEM}
+  const result = await structured(() =>
+    claude().beta.messages.parse({
+      model: ENTRY_MODEL,
+      max_tokens: 12000,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      output_config: {
+        effort: "medium",
+        format: betaZodOutputFormat(WeekEndSchema),
+      },
+      system: `${WEEK_SYSTEM}
 
 Der Auftakt ist schon gesprochen, die Person hat auf deine Frage geantwortet. Schreibe den Abschluss:
 - traumzeichen: ein Traumzeichen, auf das die Person nächste Woche achten kann. Wähle eines aus der Liste der Kandidaten und schreibe es genau so, wie es dort steht. Bevorzuge, was oft vorkommt und im Traum leicht zu bemerken ist; die Antwort der Person darf die Wahl lenken. Ist die Liste leer, bleibt das Feld leer.
 - abschluss: zwei bis drei Sätze. Geh kurz auf die Antwort ein, ohne sie zu deuten oder zu bewerten, und schließe mit dem Vorschlag, nächste Woche auf dieses Traumzeichen zu achten. Blieb die Antwort leer, lass den ersten Teil weg.`,
-    messages: [
-      {
-        role: "user",
-        content: `${weekText(facts)}
+      messages: [
+        {
+          role: "user",
+          content: `${weekText(facts)}
 
 <auftakt>
 ${opening.summary}
@@ -560,17 +599,11 @@ ${answer || "(keine Antwort)"}
 <kandidaten>
 ${candidates.join(", ") || "(keine)"}
 </kandidaten>`,
-      },
-    ],
-  });
-  recordUsage({
-    service: "Claude",
-    model: response.model,
-    input: response.usage.input_tokens,
-    output: response.usage.output_tokens,
-  });
-  const result = response.parsed_output;
-  if (response.stop_reason === "refusal" || !result) {
+        },
+      ],
+    }),
+  );
+  if (!result) {
     throw new HttpError(502, "Der Wochenrückblick konnte gerade nicht abgeschlossen werden.");
   }
   return { closing: result.abschluss.trim(), nextSign: result.traumzeichen.trim() };
