@@ -19,7 +19,8 @@ export type QuietOptions = {
   limit: number;
   /**
    * Seconds of speech that make it "clear" that somebody spoke. After less,
-   * the silence has to last twice as long. Short by default.
+   * the silence has to last twice as long. Short by default. Zero: that
+   * somebody spoke is known already, so silence counts from the start.
    */
   heard?: number;
 };
@@ -72,6 +73,19 @@ export function speechDetector(
     const loud = loudness > Math.max(least, room + aboveRoom);
     run = loud ? Math.min(run + TICK_MS, holdMs * 2) : Math.max(0, run - TICK_MS / 2);
     return run >= holdMs;
+  };
+}
+
+/** Listens until the returned function is called, which says whether anybody spoke meanwhile. */
+export function listenForSpeech(level: () => number): () => boolean {
+  const speaking = speechDetector();
+  let spoke = false;
+  const timer = setInterval(() => {
+    if (speaking(level())) spoke = true;
+  }, TICK_MS);
+  return () => {
+    clearInterval(timer);
+    return spoke;
   };
 }
 

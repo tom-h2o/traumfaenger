@@ -15,7 +15,7 @@ import { useAwake } from "@/lib/client/awake";
 import { saveDream, transcribe, type SavedDream } from "@/lib/client/dreams";
 import { enqueue, removeDream } from "@/lib/client/queue";
 import { withoutSilentTail } from "@/lib/client/heard";
-import { whenQuiet, type Verdict } from "@/lib/client/quiet";
+import { listenForSpeech, whenQuiet, type Verdict } from "@/lib/client/quiet";
 import { Recorder, recordingSupported } from "@/lib/client/recorder";
 import { cachedSettings, currentSettings } from "@/lib/client/settings";
 import { openVoice, type Voice } from "@/lib/client/voice";
@@ -42,7 +42,8 @@ type Phase =
 
 /**
  * When the telling counts as finished without a tap, in seconds. Remembering a
- * dream takes long pauses, so the silence has to last. The watch for silence
+ * dream takes pauses, so the silence has to last longer than after an answer.
+ * Whoever speaks again while the words are being checked is still heard. The watch for silence
  * only goes by loudness; before anything ends, the recording is checked for
  * words (see `advance`).
  *
@@ -51,7 +52,7 @@ type Phase =
  * `checking`: how often they are checked once the watch has proved deaf.
  * `limit`: then it ends in any case, so the microphone never stays open for hours.
  */
-const TELLING = { quiet: 15, unheard: 60, restless: 60, limit: 1200, heard: 1.5, checking: 30 };
+const TELLING = { quiet: 8, unheard: 60, restless: 60, limit: 1200, heard: 1.5, checking: 30 };
 /** An answer to a question is shorter, and so is the wait after it. */
 const ANSWERING = { quiet: 6, unheard: 40, restless: 30, limit: 180, heard: 1, checking: 12 };
 /** Fewer words than this, where the watch noticed no speech, may be a mishearing. */
@@ -147,8 +148,11 @@ export function Morning() {
   /**
    * Watches for the end of the telling, so that nobody has to open their eyes.
    * Its verdict is only a guess; `advance` checks it against the words.
+   * `spoken`: this watch goes on from one that already heard speech, so the
+   * silence alone ends it. Without that, whoever finishes right after a check
+   * would have to wait as long as somebody who has not said anything yet.
    */
-  function watch(current: Session, question: string | null) {
+  function watch(current: Session, question: string | null, spoken = false) {
     const base = question === null ? TELLING : ANSWERING;
     const listened = (Date.now() - current.since) / 1000;
     current.unwatch?.();
@@ -156,6 +160,7 @@ export function Morning() {
       () => current.recorder.level(),
       {
         ...base,
+        heard: spoken ? 0 : base.heard,
         unheard: current.deaf ? base.checking : base.unheard,
         limit: Math.max(1, base.limit - listened),
       },
@@ -313,19 +318,23 @@ export function Morning() {
     const base = question === null ? TELLING : ANSWERING;
     let all: string;
     let fresh: string;
+    let again: boolean;
+    const spokeAgain = listenForSpeech(() => current.recorder.level());
     try {
       await current.recorder.cut();
       const pieces = [...current.pieces];
       fresh = await textOf(current, pieces.slice(current.checked));
       all = await textOf(current, pieces);
+      again = spokeAgain();
       if (!mine()) return false;
       current.checked = pieces.length;
     } catch {
+      again = spokeAgain();
       if (!mine()) return false;
       // The words cannot be checked right now. Clear speech followed by silence
       // is taken at its word; anything less keeps listening.
-      if (verdict.reason === "quiet" && verdict.heard) return true;
-      watch(current, question);
+      if (verdict.reason === "quiet" && verdict.heard && !again) return true;
+      watch(current, question, verdict.heard);
       return false;
     }
 
@@ -334,10 +343,15 @@ export function Morning() {
       // of them, it cannot hear this microphone, and from here on the words
       // alone decide, looked at every so often.
       if (!verdict.heard) current.deaf = true;
-      watch(current, question);
+      watch(current, question, verdict.heard);
       return false;
     }
     const said = verdict.reason === "quiet" ? words(all) > 0 : words(all) >= CLEAR_WORDS;
+    if (said && verdict.reason === "quiet" && again) {
+      // It was only a pause: the person went on while the words were checked.
+      watch(current, question, true);
+      return false;
+    }
     if (said) return true;
     // Only noise, or nothing yet. The dream may still be on its way; a question
     // waits its time for an answer and then counts as left open.

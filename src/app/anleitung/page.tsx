@@ -30,7 +30,7 @@ const MODES: Mode[] = [
     steps: [
       "Tippe auf „Aufnahme starten“. Eine kurze Ansage erinnert dich, liegen zu bleiben. Ein Tipp überspringt sie.",
       "Nach dem Ton erzählst du, was dir einfällt, gern mit geschlossenen Augen. Der Traumfänger leuchtet im Takt deiner Stimme.",
-      "Wenn du alles gesagt hast, bleib einfach still: Nach etwa 15 Sekunden Stille geht es von selbst weiter. Ein Tipp irgendwo auf den Bildschirm geht sofort weiter.",
+      "Wenn du alles gesagt hast, bleib einfach still: Nach etwa 10 Sekunden Stille geht es von selbst weiter. Ein Tipp irgendwo auf den Bildschirm geht sofort weiter.",
       "Die App stellt ein bis drei Rückfragen und liest sie vor. Antworte; nach ein paar Sekunden Stille kommt die nächste. „Fertig“ unten beendet das Gespräch sofort.",
       "Danach erscheint der Eintrag: Titel, Zusammenfassung und Stichworte zu Personen, Orten, Gefühlen und Seltsamem. Kurz darauf kommt die Skizze dazu.",
     ],
