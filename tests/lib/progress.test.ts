@@ -97,7 +97,7 @@ describe("outcomeLine", () => {
   });
 
   it("adds the share from five nights on", () => {
-    expect(outcomeLine({ nights: 5, remembered: 5, lucid: 0 })).toBe("5 Nächte · 5 erinnert (100 %) · 0 luzid (0 %)");
-    expect(outcomeLine({ nights: 8, remembered: 6, lucid: 1 })).toBe("8 Nächte · 6 erinnert (75 %) · 1 luzid (13 %)");
+    expect(outcomeLine({ nights: 5, remembered: 5, lucid: 0 })).toBe("5 Nächte · 5 erinnert (100\u00a0%) · 0 luzid (0\u00a0%)");
+    expect(outcomeLine({ nights: 8, remembered: 6, lucid: 1 })).toBe("8 Nächte · 6 erinnert (75\u00a0%) · 1 luzid (13\u00a0%)");
   });
 });

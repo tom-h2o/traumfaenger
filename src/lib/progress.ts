@@ -120,7 +120,8 @@ export function monthLines(month: MonthProgress): string[] {
 /** One row of a comparison: counts always, shares only once there are enough nights. */
 export function outcomeLine({ nights, remembered, lucid }: Outcome): string {
   if (nights === 0) return "noch keine Nacht";
-  const share = (part: number) => (nights >= ENOUGH_NIGHTS ? ` (${Math.round((part / nights) * 100)} %)` : "");
+  // The number and its sign stay on one line.
+  const share = (part: number) => (nights >= ENOUGH_NIGHTS ? ` (${Math.round((part / nights) * 100)}\u00a0%)` : "");
   return [
     count(nights, "Nacht", "Nächte"),
     `${remembered} erinnert${share(remembered)}`,

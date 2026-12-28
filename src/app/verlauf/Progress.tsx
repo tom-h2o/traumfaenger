@@ -20,7 +20,7 @@ type Data = { dreams: Dream[]; nights: Night[] };
 type State = { name: "loading" } | { name: "failed"; message: string } | { name: "ready"; data: Data };
 
 /** One comparison: nights sorted by what was done before them. */
-function Group({ title, rows }: { title: string; rows: [label: string, outcome: Outcome][] }) {
+function Group({ title, rows, note }: { title: string; rows: [label: string, outcome: Outcome][]; note?: string }) {
   const few = rows.some(([, outcome]) => outcome.nights < ENOUGH_NIGHTS);
   return (
     <div className={`stack ${styles.group}`}>
@@ -34,6 +34,7 @@ function Group({ title, rows }: { title: string; rows: [label: string, outcome: 
         ))}
       </dl>
       {few && <p className="dim small">Unter {ENOUGH_NIGHTS} Nächten sind es zu wenige für einen Vergleich.</p>}
+      {note && <p className="dim small">{note}</p>}
     </div>
   );
 }
@@ -100,7 +101,7 @@ export function Progress() {
         <section className={`stack ${styles.month}`}>
           <h2>Was hilft dir?</h2>
           <p className="dim small">
-            Alle Nächte, von denen die App weiß, ob du dich erinnert hast, sortiert nach dem, was davor war.
+            Alle Nächte, von denen die App weiß, ob du dich erinnert hast.
           </p>
           <div className={`card stack ${styles.groups}`}>
             <Group
@@ -110,6 +111,8 @@ export function Progress() {
                 ["MILD", compared.exercise.MILD],
                 ["SSILD", compared.exercise.SSILD],
               ]}
+              // The practice begins with telling a dream, and the diary cannot tell that one from a later one.
+              note="Die Nachtübung beginnt damit, dass du einen Traum erzählst. Er zählt hier mit, auch wenn er vor der Übung war."
             />
             <Group
               title="Vorsatz am Abend"

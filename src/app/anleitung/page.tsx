@@ -267,7 +267,7 @@ export default function Page() {
               "Ein Tipp auf ein Traumbild im Eintrag oder unter „Traumbilder“ zeigt es groß. In der Großansicht blätterst du durch Wischen oder mit den Pfeilen zum nächsten Bild.",
               "„Traumbilder“ (oben im Tagebuch) zeigt alle Bilder auf einen Blick.",
               "Das Logbuch (oben im Tagebuch) zeigt Nacht für Nacht alles, was die App festgehalten hat: Träume, Nachtübung, Nachtnotizen, Abend und Wochenrückblicke. Das Neueste steht oben, auch innerhalb einer Nacht: erst der Traum vom Morgen, darunter, was davor war. Jeden Punkt kannst du dort einzeln löschen.",
-              "Der Verlauf (oben im Tagebuch) zeigt Monat für Monat, wie viele Träume du festgehalten hast, wie viele davon luzide waren, in wie vielen Nächten du dich erinnert hast und wie klar die Erinnerung im Schnitt war. Darunter vergleicht er deine Nächte: mit und ohne Nachtübung, mit und ohne Vorsatz vom Abend. Erst ab fünf Nächten nennt er einen Anteil; darunter sind es zu wenige für einen Vergleich.",
+              "Der Verlauf (oben im Tagebuch) zeigt Monat für Monat, wie viele Träume du festgehalten hast, wie viele davon luzid waren, in wie vielen Nächten du dich erinnert hast und wie klar die Erinnerung im Schnitt war. Darunter vergleicht er deine Nächte: mit und ohne Nachtübung, mit und ohne Vorsatz am Abend. Ein Traum, den du nachts vor der Übung erzählst, zählt bei der Nachtübung mit. Erst ab fünf Nächten nennt er einen Anteil; darunter sind es zu wenige für einen Vergleich.",
               "Löschen ist endgültig und gilt auch für das Google Sheet. Bei einem Traum verschwindet das Bild mit. Einen Eintrag kannst du auch ganz unten in seiner Ansicht löschen.",
             ]}
           />
