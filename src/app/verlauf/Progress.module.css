@@ -1,0 +1,54 @@
+.month {
+  gap: 0.6rem;
+}
+
+.month h2 {
+  margin-top: 0.75rem;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.first {
+  font-family: var(--font-title), Georgia, serif;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.groups {
+  gap: 1.25rem;
+}
+
+.group {
+  gap: 0.5rem;
+}
+
+.group + .group {
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--glass-edge);
+}
+
+.kind {
+  font-size: 0.75rem;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.row dd {
+  margin: 0;
+  /* A long row breaks into two even lines, not into one and a stray share. */
+  text-wrap: balance;
+  font-variant-numeric: lining-nums;
+}

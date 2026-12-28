@@ -18,6 +18,7 @@ const PAGES = [
   "/traeume",
   "/traum",
   "/logbuch",
+  "/verlauf",
   "/bilder",
   "/einstellungen",
   "/anleitung",

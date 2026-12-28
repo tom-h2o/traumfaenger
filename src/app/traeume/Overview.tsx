@@ -190,6 +190,9 @@ export function Overview() {
         <a href="/logbuch" className={styles.door}>
           Logbuch
         </a>
+        <a href="/verlauf" className={styles.door}>
+          Verlauf
+        </a>
       </nav>
 
       {gone && (

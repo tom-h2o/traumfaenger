@@ -1,8 +1,9 @@
 /* Ways to the neighbouring views: outlined, so they read as doors and not as text. */
 .more {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.6rem;
+  /* Three doors in one row, each as wide as its word needs. */
+  grid-template-columns: auto auto auto;
+  gap: 0.5rem;
 }
 
 .door {
@@ -10,7 +11,7 @@
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
   border-radius: 999px;
   background: var(--raise);
   color: var(--text);
