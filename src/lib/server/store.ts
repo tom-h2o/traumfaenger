@@ -22,7 +22,7 @@ function assertAvailable() {
 export async function readJson<T>(name: string): Promise<T | null> {
   assertAvailable();
   if (hasBlob) {
-    // Auth state must never be served from the CDN cache.
+    // What was just written must be read back, so never from the CDN cache.
     const result = await get(name, { access: "private", useCache: false });
     if (!result || result.statusCode !== 200) return null;
     return (await new Response(result.stream).json()) as T;

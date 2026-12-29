@@ -153,9 +153,9 @@ describe("recordings that wait on the device", () => {
     const { enqueue, queued } = await import("@/lib/client/queue");
     const { uploadWaiting } = await import("@/lib/client/dreams");
     const audio = new Blob(["ton"], { type: "audio/mp4" });
-    const recording = { source: "morgen" as const, date: "2026-12-29", order: 0, question: "", audio };
-    await enqueue({ ...recording, dreamId: "a" });
-    await enqueue({ ...recording, dreamId: "b" });
+    const recording = { source: "morgen" as const, date: "2026-12-29", question: "", audio };
+    await enqueue({ ...recording, dreamId: "a", order: 0 });
+    await enqueue({ ...recording, dreamId: "b", order: 1 });
     answers["/api/transcribe"] = [EXPIRED];
     answers["/api/dreams"] = [json(200)];
     answers[TOKEN] = [answer];

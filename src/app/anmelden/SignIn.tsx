@@ -2,25 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { destination } from "@/lib/client/destination";
 import { forget } from "@/lib/client/kept";
 import { accessStatus, openLogin, signOut } from "@/lib/client/pforte";
 
 type View = "loading" | "signed-out" | "no-access" | "unreachable";
 
-/** Where to go after signing in: only ever a path within this app. */
-function destination(): string {
-  const wanted = new URLSearchParams(window.location.search).get("weiter");
-  if (!wanted) return "/";
-  try {
-    // Read the way the browser will read it: it takes "\" for "/" and drops
-    // tabs and line breaks, so looking at the first characters is not enough.
-    const target = new URL(wanted, window.location.origin);
-    if (target.origin === window.location.origin) return target.pathname + target.search + target.hash;
-  } catch {
-    // Not an address at all.
-  }
-  return "/";
-}
+const next = () => destination(new URLSearchParams(window.location.search).get("weiter"), window.location.origin);
 
 export function SignIn() {
   const [view, setView] = useState<View>("loading");
@@ -30,7 +18,7 @@ export function SignIn() {
   /** Goes on if the person is let in, otherwise says why not. */
   const check = () =>
     accessStatus({ role: "admin" }).then(({ status }) => {
-      if (status === "ok") window.location.replace(destination());
+      if (status === "ok") window.location.replace(next());
       else setView(status);
     });
 
@@ -48,7 +36,7 @@ export function SignIn() {
   // Only ever after a tap. That way the app and the Pforte cannot send anybody back and forth.
   const signIn = () =>
     run(async () => {
-      if (!(await openLogin(destination()))) setView("unreachable");
+      if (!(await openLogin(next()))) setView("unreachable");
     });
 
   const leave = () =>

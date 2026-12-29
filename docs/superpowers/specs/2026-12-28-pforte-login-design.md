@@ -121,7 +121,9 @@ Dem Bau steht die Entscheidung nicht im Weg, sie muss erst vor „Freigeben“ f
 ## Risiken
 
 - **Erstes Öffnen nach der Umstellung:** Einmal kann noch die alte Fassung aus dem Zwischenspeicher erscheinen und
-  „Keine Verbindung“ melden. App schließen und neu öffnen genügt. Wartende Aufnahmen bleiben erhalten.
+  „Keine Verbindung“ melden. App schließen und neu öffnen genügt. Wartende Aufnahmen bleiben erhalten. Öffne die App
+  deshalb gleich nach der Umstellung einmal über ihr Symbol und melde dich an. Startest du stattdessen als Erstes eine
+  Aufnahme, kann die alte Fassung mittendrin wegspringen.
 - **Wochenrückblick:** Deine gesprochene Antwort liegt nur im Speicher der offenen Seite, schon heute. Endet genau dann
   deine Anmeldung, springt die App künftig nicht mehr weg, sondern sagt es dir. Retten kann sie die Antwort nicht. Das ist
   sehr unwahrscheinlich, weil die Anmeldung zu Beginn des Rückblicks geprüft wird.
@@ -129,6 +131,8 @@ Dem Bau steht die Entscheidung nicht im Weg, sie muss erst vor „Freigeben“ f
   neuen Anmelden zu kopieren.
 - **iPhone:** Laut deiner Geräteprobe klappen Anmelden, Rücksprung und Angemeldetbleiben in der installierten Testseite.
   Offen sind dort noch die Erneuerung nach über einer Stunde und der nächste Tag. Beides prüfst du nach der Umstellung.
+- **Andere 040labs-Apps:** Der Browser schickt den Zugang an alle Adressen unter `.040labs.de`. Eine Seite dort könnte ihn
+  auf ihrem Server abgreifen und bis zu einer Stunde lang verwenden. Betreibe dort deshalb nur eigene Seiten.
 - **Pforte gestört:** Ist dein Zugang gerade abgelaufen (jede Stunde), brauchst du sie zum Weitermachen. Aufnahmen
   bleiben so lange auf dem Gerät.
 - **Einstellungen:** Liegt die Seite über eine Stunde offen und du änderst etwas und verlässt sie sofort, kann diese
@@ -172,7 +176,7 @@ liegen. Die vorige Version lässt sich also wiederherstellen, und dein alter Pas
 - Es ruft `authenticate` mit einer neu gebauten `GET`-Anfrage auf: geprüfte Adresse aus `requestOrigin` plus `cookie`.
   So hängt nichts davon ab, wie Next.js `request.url` bildet. Den `Origin` prüft weiterhin `api()`.
 - Zugang hat nur die Rolle `admin`.
-- **Schutz des echten Tagebuchs:** Ist `PFORTE_TEST_USER` gesetzt und zugleich ein Google Sheet oder Blob-Speicher
+- **Schutz des echten Tagebuchs:** Ist `PFORTE_TEST_USER` oder `PFORTE_URL` gesetzt und zugleich ein Google Sheet oder Blob-Speicher
   verbunden, antwortet die App mit einem `ConfigError`. Vorschauen haben beides, dort bleibt die Variable ungesetzt.
   Man kann sich in Vorschauen also nicht anmelden.
 

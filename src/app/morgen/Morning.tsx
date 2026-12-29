@@ -145,7 +145,7 @@ export function Morning() {
       .then(setContext)
       .catch((error) => {
         // Never away from a telling that has begun: it is kept, and signing in can wait.
-        const begun = starting.current || phaseRef.current.name !== "intro";
+        const begun = starting.current || session.current !== null || phaseRef.current.name !== "intro";
         if (error instanceof ApiError && error.unauthenticated && !begun) goToSignIn();
       });
     // Keep the settings fresh on this device; they decide whether the morning speaks.

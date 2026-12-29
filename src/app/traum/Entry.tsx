@@ -31,6 +31,10 @@ export function Entry() {
   const [writing, setWriting] = useState<"" | "busy" | "failed">("");
   /** Corrected by hand right now. */
   const [editing, setEditing] = useState(false);
+  const editingNow = useRef(false);
+  useEffect(() => {
+    editingNow.current = editing;
+  }, [editing]);
   /** What was said has been corrected: the entry may be written from it afresh. */
   const [retell, setRetell] = useState(false);
   /** The dream whose lucidity was set by hand here: writing afresh keeps it. */
@@ -64,7 +68,10 @@ export function Entry() {
     if (known) setState({ name: "ready", dream: known });
     /* eslint-enable react-hooks/set-state-in-effect */
     refresh(id).catch((error) => {
-      if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+      if (error instanceof ApiError && error.unauthenticated) {
+        // Never away from what is being corrected: saving it says that the sign-in has ended.
+        return editingNow.current ? undefined : goToSignIn();
+      }
       if (error instanceof ApiError && error.status === 404) return setState({ name: "missing" });
       // What the diary last showed is better than nothing.
       if (!known) setState({ name: "failed" });

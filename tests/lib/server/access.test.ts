@@ -128,6 +128,13 @@ describe("the test user", () => {
   );
 });
 
+it("trusts another Pforte only with sample data", async () => {
+  const good = await token();
+  expect((await ask(good)).status).toBe(200);
+  vi.stubEnv("BLOB_STORE_ID", "echt");
+  expect(await ask(good)).toMatchObject({ status: 500, reached: false });
+});
+
 describe("/api/me", () => {
   const who = async (cookie?: string) => {
     const response = await me(request(cookie));
