@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
+import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
 import { loadSpeech, play, unlockAudio, type Playback } from "@/lib/client/audio";
 import { forget } from "@/lib/client/kept";
+import { signOut } from "@/lib/client/pforte";
 import { cachedSettings, fetchSettings, storeSettings, storeSettingsOnLeaving } from "@/lib/client/settings";
 import {
   MODE_NAMES,
@@ -40,6 +41,7 @@ export function SettingsPage() {
   /** The voice that was chosen when the page opened: it leads the list, and the list stays as it is. */
   const [lead, setLead] = useState<string | null>(null);
   const [status, setStatus] = useState<"" | "saving" | "saved" | "failed">("");
+  const [leaving, setLeaving] = useState<"" | "busy" | "failed">("");
   const [previewing, setPreviewing] = useState<string | null>(null);
   const playback = useRef<Playback | null>(null);
   /** Only the newest change is written; a slider sends many in a row. */
@@ -109,12 +111,15 @@ export function SettingsPage() {
     setPreviewing((current) => (current === key ? null : current));
   }
 
-  async function signOut() {
-    await postJson("/api/auth/logout").catch(() => undefined);
-    forget();
-    // A full page load on purpose: pages are opened from the offline cache.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/anmelden");
+  /** Ends the session in the Pforte, which then opens by itself. Only after that is anything forgotten here. */
+  async function leave() {
+    setLeaving("busy");
+    try {
+      await signOut();
+      forget();
+    } catch {
+      setLeaving("failed");
+    }
   }
 
   if (!settings) {
@@ -322,9 +327,15 @@ export function SettingsPage() {
         <a href="/test" className="btn btn-tonal btn-wide">
           Gerätetest
         </a>
-        <button className="btn btn-quiet btn-wide" onClick={signOut}>
+        <button className="btn btn-quiet btn-wide" onClick={leave} disabled={leaving === "busy"}>
           Abmelden
         </button>
+        <p className="dim small">Das meldet dich in diesem Browser von allen 040labs-Apps ab.</p>
+        {leaving === "failed" && (
+          <p className="error" role="alert">
+            Das Abmelden hat nicht geklappt, du bist noch angemeldet. Dafür braucht die App eine Verbindung.
+          </p>
+        )}
       </nav>
     </Sheet>
   );

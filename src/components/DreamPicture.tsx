@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { getJson, postJson } from "@/lib/client/api";
 import { imagePath, type Dream } from "@/lib/dream";
 import { PictureViewer } from "./PictureViewer";
+import { PrivateImage } from "./PrivateImage";
 import styles from "./DreamPicture.module.css";
 
 const POLL_MS = 4000;
@@ -69,9 +70,7 @@ export function DreamPicture({
     <figure className={styles.figure}>
       {path ? (
         <button className={styles.open} onClick={() => setLarge(true)} aria-label="Bild groß ansehen">
-          {/* A plain image: it is private and comes through the app's own sign-in. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className={styles.picture} src={path} alt="Skizze zu diesem Traum" data-busy={busy} />
+          <PrivateImage className={styles.picture} src={path} alt="Skizze zu diesem Traum" data-busy={busy} />
         </button>
       ) : (
         (waiting || busy) && (

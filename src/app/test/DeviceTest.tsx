@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { chime, unlockAudio } from "@/lib/client/audio";
-import { fetchAuthStatus } from "@/lib/client/auth";
+import { accessStatus } from "@/lib/client/pforte";
 import { keepAwake, Recorder, recordingSupported } from "@/lib/client/recorder";
 import { Sheet } from "@/components/Sheet";
 
@@ -26,6 +26,13 @@ type MicResult = { state: "idle" | "recording" | "done" | "failed"; detail: stri
 
 const MIC_SECONDS = 4;
 
+const SIGNED_IN = {
+  ok: "ja",
+  "signed-out": "nein",
+  "no-access": "ja, aber kein Zugang",
+  unreachable: "gerade nicht prüfbar",
+};
+
 /** A random name kept on this device, to tell apart the app's and Safari's storage. */
 function storageMarker(): string {
   const key = "tf-test-marker";
@@ -48,9 +55,7 @@ export function DeviceTest() {
 
   useEffect(() => {
     (async () => {
-      const signedIn = await fetchAuthStatus()
-        .then((status) => (status.authenticated ? "ja" : "nein"))
-        .catch(() => "keine Verbindung");
+      const signedIn = SIGNED_IN[(await accessStatus({ role: "admin" })).status];
       setFacts({
         standalone:
           window.matchMedia("(display-mode: standalone)").matches ||

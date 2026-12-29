@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { loadClip, play, unlockAudio, type Playback } from "@/lib/client/audio";
-import { registerPasskey } from "@/lib/client/auth";
+import { AccessError, ownFetch } from "@/lib/client/pforte";
 import type { Clip } from "@/lib/clips";
 import { formatDate } from "@/lib/dream";
 import { MODE_NAMES, MODES, VOLUME } from "@/lib/settings";
@@ -20,7 +20,6 @@ type Usage = {
   lines: UsageLine[];
   quota: { used: number; limit: number; resetsAt: string | null } | null;
 };
-type Passkey = { id: string; createdAt: string; current: boolean };
 
 /** What one character costs with the fast speech model; the larger models cost twice as much. */
 const CREDITS_PER_CHARACTER = 0.5;
@@ -277,114 +276,13 @@ function UsageCard() {
   );
 }
 
-function Passkeys() {
-  const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
-  const [error, setError] = useState("");
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(
-    () =>
-      getJson<{ passkeys: Passkey[] }>("/api/auth/passkeys")
-        .then(({ passkeys }) => setPasskeys(passkeys))
-        .catch(() => setError("Die Passkeys konnten nicht geladen werden.")),
-    [],
-  );
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  async function run(action: () => Promise<void>, fallback: string) {
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-    } catch (caught) {
-      if (caught instanceof ApiError && caught.unauthenticated) return goToSignIn();
-      const name = caught instanceof Error ? caught.name : "";
-      // Dismissing the Face ID sheet is not a failure worth a message.
-      if (name === "NotAllowedError") return;
-      setError(
-        name === "InvalidStateError"
-          ? "Dieses Gerät hat schon einen Passkey. Ein weiterer ist für ein anderes Gerät gedacht: Wähle es im Dialog aus."
-          : message(caught, fallback),
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const add = () =>
-    run(async () => {
-      await registerPasskey();
-      await load();
-    }, "Der Passkey konnte nicht angelegt werden.");
-
-  const remove = (passkey: Passkey) =>
-    run(async () => {
-      const question = passkey.current
-        ? "Mit diesem Passkey bist du hier angemeldet. Entfernst du ihn, wirst du auf diesem Gerät abgemeldet. Trotzdem entfernen?"
-        : "Diesen Passkey entfernen? Geräte, die damit angemeldet sind, werden abgemeldet und können sich nicht mehr anmelden.";
-      if (!window.confirm(question)) return;
-      const result = await postJson<{ passkeys: Passkey[] }>("/api/auth/passkeys", { remove: passkey.id });
-      if (passkey.current) return goToSignIn();
-      setPasskeys(result.passkeys);
-    }, "Der Passkey konnte nicht entfernt werden.");
-
-  const renew = () =>
-    run(async () => {
-      if (!window.confirm("Einen neuen Wiederherstellungscode erzeugen? Der alte gilt dann nicht mehr.")) return;
-      const result = await postJson<{ recoveryCode: string }>("/api/auth/recovery");
-      setCode(result.recoveryCode);
-    }, "Der Code konnte nicht erneuert werden.");
-
-  return (
-    <section className="card stack">
-      <h2>Passkeys</h2>
-      {!passkeys && !error && <p className="dim loading" role="status">Lädt …</p>}
-      {passkeys?.map((passkey, index) => (
-        <div key={passkey.id} className="row spread">
-          <span>
-            Passkey {index + 1}
-            <br />
-            <span className="dim small">
-              angelegt am {formatDate(passkey.createdAt.slice(0, 10))}
-              {passkey.current && ", damit bist du hier angemeldet"}
-            </span>
-          </span>
-          {passkeys.length > 1 && (
-            <button className="btn btn-quiet" disabled={busy} onClick={() => remove(passkey)}>
-              Entfernen
-            </button>
-          )}
-        </div>
-      ))}
-      <button className="btn btn-tonal btn-wide" disabled={busy} onClick={add}>
-        Weiteren Passkey anlegen
-      </button>
-      <button className="btn btn-quiet btn-wide" disabled={busy} onClick={renew}>
-        Neuen Wiederherstellungscode erzeugen
-      </button>
-      {code && (
-        <div className={styles.code} role="status">
-          <span className="dim small">Dein neuer Wiederherstellungscode. Er wird nur dieses eine Mal gezeigt.</span>
-          <code>{code}</code>
-        </div>
-      )}
-      {error && <p className="error" role="alert">{error}</p>}
-    </section>
-  );
-}
-
 function Export() {
   const [state, setState] = useState<"" | "working" | "failed">("");
 
   async function save() {
     setState("working");
     try {
-      const response = await fetch("/api/export", { credentials: "same-origin" });
-      if (response.status === 401) return goToSignIn();
+      const response = await ownFetch("/api/export", { credentials: "same-origin" });
       if (!response.ok) throw new Error();
       const name = `traumfaenger-${new Date().toISOString().slice(0, 10)}.json`;
       const file = new File([await response.blob()], name, { type: "application/json" });
@@ -399,7 +297,8 @@ function Export() {
         setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
       }
       setState("");
-    } catch {
+    } catch (error) {
+      if (error instanceof AccessError && error.reason !== "unreachable") return goToSignIn();
       setState("failed");
     }
   }
@@ -425,7 +324,6 @@ export function Admin() {
       <h1>Admin-Bereich</h1>
       <Clips />
       <UsageCard />
-      <Passkeys />
       <Export />
     </Sheet>
   );

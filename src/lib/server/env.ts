@@ -37,8 +37,9 @@ function allowedOrigins(): string[] {
 }
 
 /**
- * The origin this request was made to, if it is one we serve. Passkeys are
- * bound to it, so it must never come from an unchecked header.
+ * The origin this request was made to, if it is one we serve. Whether a write
+ * comes from our own pages is judged by it, so it must never come from an
+ * unchecked header.
  */
 export function requestOrigin(request: Request): string | null {
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");

@@ -1,5 +1,6 @@
 import { DEFAULT_SETTINGS, type Settings } from "@/lib/settings";
 import { getJson, postJson } from "./api";
+import { ownFetch } from "./pforte";
 
 const KEY = "tf-einstellungen";
 
@@ -45,7 +46,7 @@ export async function storeSettings(settings: Settings): Promise<Settings> {
  */
 export function storeSettingsOnLeaving(settings: Settings): void {
   remember(settings);
-  void fetch("/api/settings", {
+  void ownFetch("/api/settings", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(settings),

@@ -15,12 +15,11 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
     "@google/genai": "^3.9.0",
-    "@simplewebauthn/browser": "^14.2.0",
-    "@simplewebauthn/server": "^14.2.0",
     "@vercel/blob": "^2.9.0",
     "@vercel/schedules": "^0.1.0",
     "google-auth-library": "^11.4.0",
     "next": "16.5.1",
+    "pforte-auth": "github:tom-h2o/pforte-auth#29e1cb12371f72dd349e387a78d981a33e9014e1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
@@ -36,6 +35,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "fake-indexeddb": "^6.2.9",
+    "jose": "^6.3.1",
     "typescript": "^5",
     "vitest": "^5.1.2"
   },

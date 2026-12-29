@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { PrivateImage } from "@/components/PrivateImage";
 import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
 import { cameBack, onShownAgain } from "@/lib/client/back";
 import { cameFrom, forget, keep, kept } from "@/lib/client/kept";
@@ -45,9 +46,7 @@ function Row({ dream }: { dream: Dream }) {
     <li>
       <a href={`/traum?id=${dream.id}`} className={styles.row}>
         {image ? (
-          // A plain image: it is private and comes through the app's own sign-in.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className={styles.thumb} src={image} alt="" loading="lazy" />
+          <PrivateImage className={styles.thumb} src={image} alt="" loading="lazy" />
         ) : (
           <span className={styles.bead} data-note={note || undefined} aria-hidden="true" />
         )}

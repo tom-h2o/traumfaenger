@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { ConfigError, requestOrigin } from "./env";
-import { hasSession } from "./session";
+import { refusal } from "./pforte";
 
 export class HttpError extends Error {
   constructor(
@@ -22,7 +22,8 @@ type Handler = (context: Context) => Promise<Response>;
 /**
  * Wraps a route handler with the checks every endpoint shares: the request must
  * reach a host we serve, writes must come from our own pages, and unless
- * `auth` is false a valid session is required.
+ * `auth` is false the person must be let in by the Pforte. Its error codes go
+ * out unchanged, because the browser tells by them what to do.
  */
 export function api(handler: Handler, options: { auth?: boolean } = {}) {
   const needsAuth = options.auth ?? true;
@@ -35,9 +36,8 @@ export function api(handler: Handler, options: { auth?: boolean } = {}) {
           throw new HttpError(403, "Anfrage von fremder Herkunft abgelehnt.");
         }
       }
-      if (needsAuth && !(await hasSession({ refresh: true }))) {
-        throw new HttpError(401, "Nicht angemeldet.");
-      }
+      const refused = needsAuth && (await refusal(request, origin));
+      if (refused) throw new HttpError(refused.status, refused.error);
       return await handler({ request, origin });
     } catch (error) {
       // Next.js signals some of its own control flow with errors; pass those on.

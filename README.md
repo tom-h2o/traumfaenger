@@ -6,7 +6,7 @@ Privates Traumtagebuch als Web-App für den Homescreen. Morgens erzählst du den
 
 Alle Teile der App sind gebaut:
 
-- **Anmeldung** mit Passkey (Face ID), Wiederherstellungscode, Sitzung über 90 Tage
+- **Anmeldung** über die Pforte (`login.040labs.de`), den gemeinsamen Login aller 040labs-Apps. Hinein kommt nur die Rolle `admin`, denn es gibt nur ein Tagebuch.
 - **Morgenmodus:** Morgenansage, Aufnahme, Spracherkennung, ein bis drei vorgelesene Rückfragen, fertiger Eintrag mit Stichworten, Skizze und Deutung auf Wunsch. Eine Nachtnotiz und der Vorsatz vom Abend werden aufgegriffen.
 - **Abendmodus:** Tagesrückblick, Wunsch für die Nacht, Vorsatz, Traumzeichen, Weckzeit für die Nachtübung, geführte Übung zum Einschlafen
 - **Nachtübung:** geflüsterter Traum, danach MILD oder SSILD auf fast schwarzem Bildschirm
@@ -15,7 +15,7 @@ Alle Teile der App sind gebaut:
 - **Wochenrückblick:** sonntags als Karte auf der Startseite, gespeichert im Blatt „Wochen“
 - **Übersicht:** Träume pro Woche, Erinnerungsquote, wiederkehrende Traumzeichen, Liste der Einträge
 - **Einstellungen:** Stimme mit Probehören, Sprachausgabe und Tempo je Modus, Standardübung, Traumbilder
-- **Admin-Bereich:** feste Audiotexte für die gewählte Stimme erzeugen, Verbrauch, Passkeys, Export
+- **Admin-Bereich:** feste Audiotexte für die gewählte Stimme erzeugen, Verbrauch, Export
 - **Offline:** Die App öffnet ohne Verbindung, Aufnahmen warten auf dem Handy und werden beim nächsten Öffnen gesichert
 - **Anleitung** unter `/anleitung`: erklärt alle Modi, die Bedienung und die Kurzbefehle
 - **Gerätetest** unter `/test`
@@ -25,10 +25,12 @@ Die Sprachausgabe braucht `ELEVENLABS_API_KEY`. Ohne Schlüssel zeigt die App al
 ## Einrichtung auf Vercel
 
 1. Projekt in Vercel mit diesem Repository verbinden.
-2. Einen **privaten** Blob-Store anlegen und mit dem Projekt verbinden. Dort liegen Passkey, Wiederherstellungscode, die erzeugten Audiotexte und die Traumbilder.
+2. Einen **privaten** Blob-Store anlegen und mit dem Projekt verbinden. Dort liegen die erzeugten Audiotexte, die Traumbilder und die Schlüssel für Mitteilungen.
 3. In Google Cloud ein Dienstkonto anlegen, die Sheets API aktivieren und das Sheet für die E-Mail-Adresse des Dienstkontos zum Bearbeiten freigeben.
 4. Die Umgebungsvariablen aus [`.env.example`](.env.example) in Vercel eintragen.
-5. App öffnen, Einrichtungscode eingeben, Passkey anlegen und den angezeigten Wiederherstellungscode sicher ablegen. Danach ist die Registrierung geschlossen.
+5. Die App unter einer Adresse auf `.040labs.de` betreiben, denn nur dorthin schickt der Browser den Zugang der Pforte. In der Pforte mit dem Kürzel `traumfaenger` eintragen und das eigene Konto mit der Rolle `admin` freischalten.
+
+In Vorschauen kann man sich nicht anmelden: Sie laufen unter `*.vercel.app` und hängen am echten Tagebuch. Der Testnutzer ist dort deshalb gesperrt.
 
 Die App legt die Blätter „Träume“, „Nächte“, „Traumzeichen“, „Wochen“, „Einstellungen“ und „Verbrauch“ selbst an. Spalten findet sie über ihre Überschrift, du kannst sie im Sheet also umsortieren oder eigene ergänzen. Das Blatt „Traumzeichen“ schreibt die App nach jedem Eintrag neu; eigene Änderungen dort gehen verloren.
 
@@ -51,10 +53,20 @@ npm install
 ```
 
 ```bash
-TRAUM_MOCK_AI=1 SETUP_CODE=test npm run dev
+TRAUM_MOCK_AI=1 PFORTE_TEST_USER='{"id":"dev-1","name":"Test","role":"admin"}' npm run dev
 ```
 
-Ohne Google- und Blob-Zugang speichert die Entwicklungsversion in `.data/`. Mit `TRAUM_MOCK_AI=1` antwortet sie mit festen Beispieltexten, sodass der ganze Ablauf ohne Schlüssel durchspielbar ist.
+Ohne Google- und Blob-Zugang speichert die Entwicklungsversion in `.data/`. Mit `TRAUM_MOCK_AI=1` antwortet sie mit festen Beispieltexten, sodass der ganze Ablauf ohne Schlüssel durchspielbar ist. Der Testnutzer ersetzt die Anmeldung und wird abgelehnt, sobald ein echtes Sheet oder ein Blob-Speicher verbunden ist.
+
+Die Anmeldung selbst lässt sich mit der Ersatz-Pforte ausprobieren. Sie stellt echte signierte Zugänge aus, nur ohne Passkey; ihre Schalter stehen oben in der Datei:
+
+```bash
+MOCK_PFORTE_APP=http://localhost:3000 MOCK_PFORTE_SLUG=traumfaenger node tests/mock-pforte.mjs
+```
+
+```bash
+TRAUM_MOCK_AI=1 PFORTE_URL=http://localhost:3998 npm run dev
+```
 
 Tests laufen mit:
 
@@ -79,4 +91,4 @@ Nach Änderungen am Logo erzeugt `npm run icons` Symbole und iOS-Startbilder neu
 | `src/components` | Nachthimmel, Logo, Traumkarte, Traumbild |
 | `scripts` | Symbole, Referenzbild und Service Worker erzeugen |
 
-Alle Seiten sind statische Hüllen ohne Daten. Der Service Worker hält sie vor, damit die App offline startet. Daten kommen ausschließlich über `/api`, und jede Route dort prüft Sitzung und Herkunft der Anfrage.
+Alle Seiten sind statische Hüllen ohne Daten. Der Service Worker hält sie vor, damit die App offline startet. Daten kommen ausschließlich über `/api`, und jede Route dort prüft Zugang und Herkunft der Anfrage. Ausgenommen sind `/api/me`, das nur sagt, wer angemeldet ist, und `/api/reality-check`, das Vercel selbst aufruft.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { patchJson } from "@/lib/client/api";
+import { ApiError, goToSignIn, patchJson } from "@/lib/client/api";
 import type { Dream } from "@/lib/dream";
 import { changesOf, formOf, type DreamForm } from "@/lib/edit";
 import styles from "./EditDream.module.css";
@@ -28,7 +28,7 @@ export function EditDream({
   onCancel: () => void;
 }) {
   const [form, setForm] = useState<DreamForm>(() => formOf(dream));
-  const [state, setState] = useState<"" | "busy" | "failed">("");
+  const [state, setState] = useState<"" | "busy" | "failed" | "signedOut">("");
   const id = useId();
   const set = <K extends keyof DreamForm>(key: K, value: DreamForm[K]) => setForm((now) => ({ ...now, [key]: value }));
 
@@ -39,8 +39,8 @@ export function EditDream({
     try {
       const saved = await patchJson<{ dream: Dream }>("/api/dreams", { id: dream.id, ...changes });
       onSaved(saved.dream, { told: changes.transcript !== undefined, lucid: changes.lucid !== undefined });
-    } catch {
-      setState("failed");
+    } catch (error) {
+      setState(error instanceof ApiError && error.unauthenticated ? "signedOut" : "failed");
     }
   }
 
@@ -131,6 +131,17 @@ export function EditDream({
         <p className="small error" role="alert">
           Das Speichern hat nicht geklappt. Versuch es noch einmal.
         </p>
+      )}
+      {state === "signedOut" && (
+        <div className="stack" role="alert">
+          <p className="small error">
+            Deine Anmeldung ist abgelaufen, deshalb ist noch nichts gespeichert. Beim Anmelden gehen deine Änderungen
+            verloren. Kopiere dir vorher, was du behalten willst.
+          </p>
+          <button type="button" className="btn btn-quiet" onClick={() => goToSignIn()}>
+            Neu anmelden
+          </button>
+        </div>
       )}
       {missing && <p className="small dim">Titel, Zusammenfassung und Erzähltext dürfen nicht leer sein.</p>}
       <div className={styles.actions}>

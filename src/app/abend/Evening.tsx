@@ -5,7 +5,7 @@ import { Ear } from "@/components/Ear";
 import { Later, Leave } from "@/components/Leave";
 import { Logo } from "@/components/Logo";
 import stage from "@/components/Stage.module.css";
-import { ApiError, goToSignIn, postJson } from "@/lib/client/api";
+import { postJson } from "@/lib/client/api";
 import { audioMode, chime, unlockAudio } from "@/lib/client/audio";
 import { useAwake } from "@/lib/client/awake";
 import { transcribeAll } from "@/lib/client/dreams";
@@ -233,9 +233,9 @@ export function Evening() {
       // Everything said is on the server: the copies on the device can go.
       await tonight.stored;
       if (tonight.id && !tonight.unheard) await removeDream(tonight.id).catch(() => undefined);
-    } catch (error) {
-      // The answers stay on the device; the start screen hands them in later.
-      if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+    } catch {
+      // The answers stay on the device; the start screen hands them in later. That
+      // also holds when the sign-in has ended: nobody has to deal with it in bed.
     }
     if (gone.current) return;
     setPhase({ name: "plan", plan });

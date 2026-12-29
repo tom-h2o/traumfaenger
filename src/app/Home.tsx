@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { BackAsleep } from "@/components/BackAsleep";
 import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { keepClipsReady } from "@/lib/client/audio";
-import { fetchAuthStatus } from "@/lib/client/auth";
+import { accessStatus } from "@/lib/client/pforte";
 import { darkAt } from "@/lib/client/clock";
 import { uploadWaiting } from "@/lib/client/dreams";
 import { waitingDreams } from "@/lib/client/queue";
@@ -91,9 +91,10 @@ export function Home() {
       if (cancelled) return;
       setWaiting({ count, state: count > 0 ? "uploading" : "idle" });
       try {
-        const status = await fetchAuthStatus();
+        const access = await accessStatus({ role: "admin" });
         if (cancelled) return;
-        if (!status.authenticated) return goToSignIn();
+        if (access.status === "unreachable") return setWaiting({ count, state: "offline" });
+        if (access.status !== "ok") return goToSignIn();
 
         // Keep the settings fresh on this device, so every mode knows them at once.
         // The spoken texts are fetched ahead as well: then evening and night

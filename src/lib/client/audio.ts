@@ -5,6 +5,7 @@
  */
 
 import type { Mode } from "@/lib/settings";
+import { ownFetch } from "./pforte";
 
 type AudioSessionType = "auto" | "playback" | "play-and-record";
 
@@ -157,7 +158,7 @@ export async function loadSpeech(
 ): Promise<AudioBuffer | null> {
   if (!context || noVoice) return null;
   try {
-    const response = await fetch("/api/speak", {
+    const response = await ownFetch("/api/speak", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -214,7 +215,7 @@ async function clipBytes(id: string, version: string | null): Promise<ArrayBuffe
   const kept = await keptClip(id, version);
   if (kept) return kept;
   try {
-    const response = await fetch(clipAddress(id, version), {
+    const response = await ownFetch(clipAddress(id, version), {
       credentials: "same-origin",
       signal: AbortSignal.timeout(CLIP_TIMEOUT_MS),
     });
@@ -256,7 +257,7 @@ export async function loadClip(id: string, version: string | null): Promise<Audi
  */
 export async function keepClipsReady(only?: string[]): Promise<void> {
   try {
-    const response = await fetch("/api/clips", { credentials: "same-origin" });
+    const response = await ownFetch("/api/clips", { credentials: "same-origin" });
     if (!response.ok) return;
     const { clips } = (await response.json()) as { clips: { id: string; version: string }[] };
     for (const clip of clips) {

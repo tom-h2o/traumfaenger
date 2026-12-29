@@ -36,7 +36,7 @@ type Phase =
   | { name: "writing" }
   | { name: "done"; saved: SavedDream }
   /** Something failed, but the recordings are safe on this device. */
-  | { name: "kept"; offline: boolean }
+  | { name: "kept"; why: "offline" | "signedOut" | "failed" }
   | { name: "silence" }
   | { name: "blocked"; message: string };
 
@@ -57,6 +57,16 @@ const TELLING = { quiet: 8, unheard: 60, restless: 60, limit: 1200, heard: 1.5, 
 const ANSWERING = { quiet: 6, unheard: 40, restless: 30, limit: 180, heard: 1, checking: 12 };
 /** Fewer words than this, where the watch noticed no speech, may be a mishearing. */
 const CLEAR_WORDS = 3;
+
+/** Why a telling is not an entry yet. Either way it is safe on the device. */
+const KEPT = {
+  offline:
+    "Gerade gibt es keine Verbindung. Die Aufnahme liegt auf deinem Handy und wird zum Eintrag, sobald du die App mit Verbindung wieder öffnest.",
+  signedOut:
+    "Deine Anmeldung ist abgelaufen. Die Aufnahme liegt auf deinem Handy und wird zum Eintrag, sobald du wieder angemeldet bist.",
+  failed:
+    "Beim Verarbeiten ist etwas schiefgegangen. Die Aufnahme liegt auf deinem Handy und wird beim nächsten Öffnen erneut verarbeitet.",
+};
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
@@ -134,7 +144,9 @@ export function Morning() {
     getJson<Context>(`/api/morning/context?date=${localDate()}`)
       .then(setContext)
       .catch((error) => {
-        if (error instanceof ApiError && error.unauthenticated) goToSignIn();
+        // Never away from a telling that has begun: it is kept, and signing in can wait.
+        const begun = starting.current || phaseRef.current.name !== "intro";
+        if (error instanceof ApiError && error.unauthenticated && !begun) goToSignIn();
       });
     // Keep the settings fresh on this device; they decide whether the morning speaks.
     // The announcement must be there the moment recording starts, so fetch it now.
@@ -220,9 +232,10 @@ export function Morning() {
 
   async function fail(current: Session, error: unknown) {
     await end(current);
-    if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
+    await current.stored.catch(() => undefined);
     chime("problem");
-    setPhase({ name: "kept", offline: error instanceof ApiError && error.offline });
+    const known = error instanceof ApiError ? error : null;
+    setPhase({ name: "kept", why: known?.unauthenticated ? "signedOut" : known?.offline ? "offline" : "failed" });
   }
 
   /**
@@ -651,9 +664,7 @@ export function Morning() {
     phase.name === "kept"
       ? {
           title: "Deine Aufnahme ist sicher",
-          text: phase.offline
-            ? "Gerade gibt es keine Verbindung. Die Aufnahme liegt auf deinem Handy und wird zum Eintrag, sobald du die App mit Verbindung wieder öffnest."
-            : "Beim Verarbeiten ist etwas schiefgegangen. Die Aufnahme liegt auf deinem Handy und wird beim nächsten Öffnen erneut verarbeitet.",
+          text: KEPT[phase.why],
         }
       : phase.name === "silence"
         ? { title: "Ich habe nichts gehört", text: "Vielleicht war es zu leise. Versuch es gern noch einmal." }
@@ -665,6 +676,12 @@ export function Morning() {
         <h2>{message.title}</h2>
         <p className="dim">{message.text}</p>
       </div>
+      {phase.name === "kept" && phase.why === "signedOut" && (
+        // The start page hands in what waits.
+        <button className="btn btn-primary" onClick={() => goToSignIn("/")}>
+          Anmelden
+        </button>
+      )}
       {phase.name !== "kept" && (
         <button className="btn btn-primary" onClick={() => setPhase({ name: "intro" })}>
           Noch einmal

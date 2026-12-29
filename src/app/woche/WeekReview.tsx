@@ -29,7 +29,7 @@ type Phase =
   | { name: "telling"; week: Week }
   | { name: "listening"; week: Week }
   /** The answer is given but could not be handed in; it is kept for another try. */
-  | { name: "stuck"; week: Week; offline: boolean }
+  | { name: "stuck"; week: Week; why: "offline" | "signedOut" | "failed" }
   | { name: "done"; week: Week };
 
 /**
@@ -37,6 +37,13 @@ type Phase =
  * about, so the silence may last a little longer than in the evening.
  */
 const ANSWER = { quiet: 5, unheard: 30, limit: 180 };
+
+/** Why the answer could not be handed in. */
+const STUCK = {
+  offline: "Gerade gibt es keine Verbindung",
+  signedOut: "Deine Anmeldung ist abgelaufen",
+  failed: "Das hat gerade nicht geklappt",
+};
 
 /**
  * The week a review is about: on Sundays the one ending today, otherwise the
@@ -255,9 +262,9 @@ export function WeekReview() {
       given.current = null;
       await close(result.week);
     } catch (error) {
-      if (error instanceof ApiError && error.unauthenticated) return goToSignIn();
       if (gone.current) return;
-      setPhase({ name: "stuck", week, offline: error instanceof ApiError && error.offline });
+      const known = error instanceof ApiError ? error : null;
+      setPhase({ name: "stuck", week, why: known?.unauthenticated ? "signedOut" : known?.offline ? "offline" : "failed" });
     }
   }
 
@@ -336,13 +343,15 @@ export function WeekReview() {
   }
 
   if (phase.name === "stuck") {
-    const { week } = phase;
+    const { week, why } = phase;
     return (
       <main className={`page center ${stage.screen}`}>
         <div className={`stack fade-in ${stage.guide}`}>
-          <h2>{phase.offline ? "Gerade gibt es keine Verbindung" : "Das hat gerade nicht geklappt"}</h2>
+          <h2>{STUCK[why]}</h2>
           <p className="dim" role="status">
-            Deine Antwort ist noch da. Versuch es gleich noch einmal, du musst nichts neu sagen.
+            {why === "signedOut"
+              ? "Deine Antwort ist nur auf dieser Seite. Meldest du dich jetzt neu an, geht sie verloren, und du gibst sie danach noch einmal."
+              : "Deine Antwort ist noch da. Versuch es gleich noch einmal, du musst nichts neu sagen."}
           </p>
           <p className="dim small">
             Beendest du jetzt, bleibt der Rückblick offen. Die Antwort gibst du dann beim nächsten Mal neu.
@@ -352,6 +361,11 @@ export function WeekReview() {
           <button className="btn btn-primary" onClick={() => handIn(week)}>
             Erneut versuchen
           </button>
+          {why === "signedOut" && (
+            <button className="btn btn-quiet" onClick={() => goToSignIn()}>
+              Neu anmelden
+            </button>
+          )}
         </div>
         <Leave before={leave} />
       </main>

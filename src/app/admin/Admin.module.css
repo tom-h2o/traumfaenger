@@ -74,20 +74,3 @@
   text-align: left;
   padding-left: 0;
 }
-
-.code {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.9rem;
-  border-radius: 1rem;
-  border: 1px solid rgba(232, 184, 107, 0.5);
-  background: var(--amber-soft);
-}
-
-.code code {
-  font-size: 1.125rem;
-  letter-spacing: 0.04em;
-  word-break: break-all;
-  user-select: all;
-}

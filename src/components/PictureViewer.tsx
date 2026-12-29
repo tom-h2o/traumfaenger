@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePullDown } from "@/lib/client/pull";
 import { formatDate } from "@/lib/dream";
+import { PrivateImage } from "./PrivateImage";
 import styles from "./PictureViewer.module.css";
 
 export type Picture = {
@@ -97,9 +98,7 @@ export function PictureViewer({
           if (event.target === event.currentTarget) onClose();
         }}
       >
-        {/* A plain image: it is private and comes through the app's own sign-in. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={picture.src} className={styles.picture} src={picture.src} alt={`Skizze zum Traum „${picture.title}“`} />
+        <PrivateImage key={picture.src} className={styles.picture} src={picture.src} alt={`Skizze zum Traum „${picture.title}“`} />
         {several && index > 0 && (
           <button className={`${styles.arrow} ${styles.back}`} onClick={() => go(-1)} aria-label="Vorheriges Bild">
             ‹

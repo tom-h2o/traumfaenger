@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PictureViewer } from "@/components/PictureViewer";
+import { PrivateImage } from "@/components/PrivateImage";
 import { ApiError, getJson, goToSignIn } from "@/lib/client/api";
 import { formatDate, type Dream } from "@/lib/dream";
 import { picturesOf } from "@/lib/pictures";
@@ -55,9 +56,7 @@ export function Gallery() {
           {pictures.map((picture, index) => (
             <li key={picture.src}>
               <button className={styles.tile} onClick={() => setOpen(index)}>
-                {/* A plain image: it is private and comes through the app's own sign-in. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={picture.src} alt={`Skizze zum Traum „${picture.title}“`} loading="lazy" />
+                <PrivateImage src={picture.src} alt={`Skizze zum Traum „${picture.title}“`} loading="lazy" />
                 <span className={styles.label}>
                   <span className="small dim">{formatDate(picture.date)}</span>
                   <span className={styles.title}>{picture.title}</span>

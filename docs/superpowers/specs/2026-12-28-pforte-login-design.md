@@ -1,9 +1,10 @@
 # Anmeldung über die Pforte
 
-Stand: 28.12.2026. Status: **Entwurf, noch nicht freigegeben.** Gebaut ist noch nichts.
+Stand: 29.12.2026. Status: **zum Bauen freigegeben („Skill laden und bauen“).** Live geht es erst nach „Freigeben“.
+Beim Bau an den Skill `login-pforte` angepasst, Weg C (App öffnet ohne Netz).
 
 Teil 1 beschreibt, was sich für dich ändert. Teil 2 ist für den Bau.
-Stellen mit **(Vorschlag)** habe ich entschieden, nicht du. Sie gelten, wenn du die Spec freigibst.
+Stellen mit **(Vorschlag)** habe ich entschieden, nicht du.
 
 # Teil 1: Was sich ändert
 
@@ -67,7 +68,8 @@ auch wenn du in Safari schon angemeldet bist.
 
 „Abmelden“ steht dort, damit du das Konto wechseln kannst.
 
-**Ohne Netz oder wenn die Pforte nicht antwortet:** wie heute „Keine Verbindung“ mit dem Knopf „Traum erzählen“.
+**Ohne Netz oder wenn die Pforte nicht antwortet:** „Gerade nicht erreichbar“ mit den Knöpfen „Traum erzählen“ und
+„Erneut prüfen“.
 
 Weitere Änderungen:
 
@@ -94,6 +96,9 @@ on conflict (slug) do update set name = excluded.name, url = excluded.url;
 insert into app_access (user_id, app_slug, role)
 select id, 'traumfaenger', 'admin' from users where is_admin
 on conflict (user_id, app_slug) do update set role = excluded.role;
+
+-- Kontrolle: Hier muss deine eigene Adresse stehen, und nur sie
+select u.email, a.role from app_access a join users u on u.id = a.user_id where a.app_slug = 'traumfaenger';
 ```
 
 Das trägt die App ein und schaltet jedes Konto frei, das die Pforte verwalten darf. Nach meinem Stand ist das nur deins,
@@ -120,6 +125,8 @@ Dem Bau steht die Entscheidung nicht im Weg, sie muss erst vor „Freigeben“ f
 - **Wochenrückblick:** Deine gesprochene Antwort liegt nur im Speicher der offenen Seite, schon heute. Endet genau dann
   deine Anmeldung, springt die App künftig nicht mehr weg, sondern sagt es dir. Retten kann sie die Antwort nicht. Das ist
   sehr unwahrscheinlich, weil die Anmeldung zu Beginn des Rückblicks geprüft wird.
+- **Eintrag korrigieren:** Endet deine Anmeldung genau dann, bleiben deine Änderungen stehen, und die App rät, sie vor dem
+  neuen Anmelden zu kopieren.
 - **iPhone:** Laut deiner Geräteprobe klappen Anmelden, Rücksprung und Angemeldetbleiben in der installierten Testseite.
   Offen sind dort noch die Erneuerung nach über einer Stunde und der nächste Tag. Beides prüfst du nach der Umstellung.
 - **Pforte gestört:** Ist dein Zugang gerade abgelaufen (jede Stunde), brauchst du sie zum Weitermachen. Aufnahmen
@@ -145,7 +152,7 @@ liegen. Die vorige Version lässt sich also wiederherstellen, und dein alter Pas
 ## Wege, die zur Wahl standen
 
 - **A) Paket nutzen, aber ohne seine Startprüfung (gewählt).** Server: `authenticate` und `createMeHandler`. Browser:
-  `pforteFetch` und `signOut`. Die Offline-Nutzung bleibt, das Paket muss nicht geändert werden.
+  der Baustein `pforte-offline.ts` aus dem Skill `login-pforte` und `signOut` aus dem Paket. Die Offline-Nutzung bleibt, das Paket muss nicht geändert werden.
 - **B) `PforteProvider` um die App.** Der vorgesehene Weg, aber er zeigt ohne Netz nur „Gerade nicht erreichbar“. Damit
   ginge nachts und morgens ohne Verbindung nichts mehr.
 - **C) Das Paket zuerst für Next.js erweitern.** Sauberer, sobald eine zweite Next.js-App kommt. Für eine App ein eigenes
@@ -174,13 +181,14 @@ liegen. Die vorige Version lässt sich also wiederherstellen, und dein alter Pas
 | Ergebnis der Prüfung | Antwort |
 | --- | --- |
 | Rolle `admin` | weiter |
-| `no_token`, `no_access` oder Rolle `user` | 401 „Nicht angemeldet.“ |
-| `unreachable` | 502 „Die Anmeldung lässt sich gerade nicht prüfen.“ |
-| `misconfigured` | 500 |
+| `no_token` | 401 `no_token` |
+| `no_access` oder Rolle `user` | 403 `no_access` |
+| `unreachable` | 503 `unreachable` |
+| `misconfigured` | 500 `misconfigured` |
 
-- 401 auch ohne Freischaltung: `pforteFetch` erneuert nur bei 401. So wirkt eine frische Freischaltung sofort. Den
-  Unterschied zeigt erst die Anmeldeseite.
-- 502 statt 503: Die Sprachausgabe deutet 503 als „keine Stimme eingerichtet“ und bliebe sonst stumm.
+Der Browser erkennt an diesen Codes, was zu tun ist. Bei `no_access` erneuert er ebenfalls einmal, eine frische
+Freischaltung wirkt also sofort. 503 heißt in der App sonst „keine Stimme eingerichtet“; der Baustein unterscheidet das am
+Code, bevor die Sprachausgabe es sieht.
 
 **Neue Route `/api/me`** über `createMeHandler`, ebenfalls mit neu gebauter Anfrage. Der Pfad ist vom Paket vorgegeben.
 Die Antwort geht unverändert durch, auch die Rolle.
@@ -190,37 +198,36 @@ Blob-Speicher bleibt unberührt. `/api/reality-check` ruft Vercel selbst auf, da
 
 ## Browser
 
-**`src/lib/client/api.ts`:** `send` nutzt `pforteFetch`. Bleibt es bei 401, fragt die App die Pforte einmal selbst mit
-`POST /api/token` (mit Cookies, Zeitgrenze 15 Sekunden). Nötig ist das, weil `pforteFetch` nicht verrät, warum die
-Erneuerung scheiterte.
+**`src/lib/client/pforte.ts`** ist der Baustein aus dem Skill und der einzige Ort, an dem der Zugang erneuert wird:
+`accessStatus`, `ownFetch`, `openLogin`, `signOut`, `keepFresh`. Zwei Abweichungen von der Vorlage: Eine zu kleine Rolle löst
+ebenfalls eine Erneuerung aus, und `ownFetch` wartet auf die Pforte nicht länger, als die Anfrage selbst dauern darf. Sonst
+hielte eine hängende Pforte das Gespräch am Morgen auf.
 
-| Antwort der Pforte | Bedeutung | Folge |
-| --- | --- | --- |
-| 401 | Sitzung zu Ende | `ApiError` 401, weiter wie heute zu `/anmelden` |
-| 204 | Zugang erneuert | Anfrage genau einmal wiederholen. Wieder 401: `ApiError` 401, auf `/anmelden` steht dann „Kein Zugang“ |
-| anderes oder keine Antwort | Pforte gestört | `ApiError` 0, die App verhält sich wie ohne Netz |
+**`src/lib/client/api.ts`:** `send` nutzt `ownFetch`, ebenso die direkten Aufrufe in `audio.ts`, `settings.ts` und der Export.
 
-- Die Adresse der Pforte kommt aus `/api/me`. Mit dem Testnutzer ist sie `null`, dann entfällt die Nachfrage.
-- Dieselbe Behandlung bekommen die direkten `fetch`-Aufrufe in `audio.ts`, `settings.ts` und der Export in `Admin.tsx`,
-  soweit sie heute 401 auswerten. Die übrigen nutzen nur `pforteFetch`.
-- **Nie wegspringen, solange etwas nicht gesichert ist.** `Morning.tsx` lädt beim Öffnen den Kontext und springt bei 401
-  heute auch dann zur Anmeldung, wenn schon aufgenommen wird. Künftig nur noch, wenn keine Aufnahme läuft. Der
-  Wochenrückblick bleibt bei 401 in „stuck“ mit einem eigenen Hinweis auf die beendete Anmeldung.
+| Grund | Folge |
+| --- | --- |
+| `signed-out`, `no-access` | `ApiError` 401. Die Seite führt zu `/anmelden`, das den Unterschied zeigt |
+| `unreachable` | `ApiError` 0, die App verhält sich wie ohne Netz |
+
+- **Nie wegspringen, solange etwas nicht gesichert ist.** Der Morgen springt nur, wenn noch nicht erzählt wird. Endet die
+  Anmeldung währenddessen, zeigt er „Deine Aufnahme ist sicher“ mit dem Knopf „Anmelden“. Der Abend läuft weiter wie ohne
+  Netz. Wochenrückblick und Korrektur bleiben mit eigenem Hinweis stehen.
 - `goToSignIn()` bleibt, führt nach `/anmelden?weiter=…` und vergisst wie heute die gemerkten Seiten.
+- **`KeepSignedIn`** im Layout ruft `keepFresh()` auf: beim Zurückkehren und alle 5 Minuten. Das deckt ab, was sich nicht
+  selbst erneuern kann: Bilder und Anfragen beim Verlassen der Seite.
 
-**`fetchAuthStatus()`** fragt `/api/me` und liefert „angemeldet“, „abgemeldet“ oder „kein Zugang“. Rolle `user` zählt als
-kein Zugang, sonst liefen Anmeldeseite und App im Kreis. Nutzer sind Startseite, Anmeldeseite und Gerätetest. Auf der
-Startseite führt auch „kein Zugang“ zu `/anmelden`.
+**Startseite, Anmeldeseite und Gerätetest** fragen `accessStatus({ role: "admin" })`. Rolle `user` zählt als kein Zugang,
+sonst liefen Anmeldeseite und App im Kreis.
 
-**Anmeldeseite:** „Anmelden“ und „Erneut prüfen“ öffnen `<Pforte>/?return=<volle Adresse der Zielseite>`. Wer in der
-Pforte schon angemeldet ist, kommt mit frischem Zugang sofort zurück. Weitergeleitet wird nur auf Tippen, nie von selbst.
-Damit ist eine Endlosschleife ausgeschlossen. „Abmelden“ unter „Kein Zugang“ nutzt `signOut()`. Die Prüfung von `weiter` bleibt: nur Ziele in dieser App.
+**Anmeldeseite:** „Anmelden“ öffnet `<Pforte>/?return=<volle Adresse der Zielseite>`, nur auf Tippen, nie von selbst. Damit
+ist eine Endlosschleife ausgeschlossen. „Erneut prüfen“ fragt noch einmal nach dem Zugang. Die Prüfung von `weiter` bleibt:
+nur Ziele in dieser App.
 
-**Bilder:** `<img>` kann den Zugang nicht erneuern. Eine gemeinsame Komponente für die vier Stellen (Tagebuch,
-Traumbilder, einzelner Traum, Großansicht) fragt nach einem Ladefehler einmal `/api/me` über `pforteFetch` und lädt das
-Bild genau einmal neu.
+**Bilder:** Die Komponente `PrivateImage` an den vier Stellen (Tagebuch, Traumbilder, einzelner Traum, Großansicht) erneuert
+nach einem Ladefehler einmal den Zugang und lädt das Bild genau einmal neu.
 
-**Abmelden:** gemerkte Seiten vergessen, dann `signOut()` aus dem Paket. Es öffnet danach die Pforte.
+**Abmelden:** zuerst `signOut()`, danach die gemerkten Seiten vergessen. Schlägt es fehl, bleibt alles, wie es war.
 
 **Service Worker:** unverändert. Weil er Seiten zuerst aus dem Zwischenspeicher zeigt, ruft die alte Fassung nach der
 Umstellung einmal `/api/auth/status` auf und bekommt 404. Das nehmen wir hin (siehe Risiken). `/anmelden` bleibt offline verfügbar, `/api/` fasst er nicht an.
@@ -228,7 +235,8 @@ Umstellung einmal `/api/auth/status` auf und bekommt 404. Das nehmen wir hin (si
 ## Entwicklung
 
 - Ohne Pforte: `TRAUM_MOCK_AI=1 PFORTE_TEST_USER='{"id":"dev-1","name":"Test","role":"admin"}' npm run dev`
-- Mit lokaler Pforte: `PFORTE_URL=http://localhost:5173`, die App dort mit ihrer `http://localhost`-Adresse eingetragen.
+- Mit Ersatz-Pforte: `tests/mock-pforte.mjs` und `PFORTE_URL=http://localhost:3998`.
+- Mit lokaler echter Pforte: `PFORTE_URL=http://localhost:5173`, die App dort mit ihrer `http://localhost`-Adresse eingetragen.
 - `SETUP_CODE` und `SESSION_SECRET` verschwinden aus `.env.example` und README, in Vercel bleiben sie bis zum Aufräumen.
 
 ## Prüfen
@@ -238,8 +246,7 @@ Umstellung einmal `/api/auth/status` auf und bekommt 404. Das nehmen wir hin (si
 - `api()` mit echt signierten Token gegen eine kleine lokale Schlüsseladresse: gültig, abgelaufen, falsch signiert,
   andere App, Rolle `user`, Schlüssel nicht erreichbar, fremder `Origin`.
 - Testnutzer mit verbundenem Sheet oder Blob wird abgelehnt.
-- `send`: Erneuerung mit Wiederholung samt Audio-Inhalt, Sitzung zu Ende, Pforte nicht erreichbar, kein Netz.
-- Nach 204 und erneutem 401 gilt „kein Zugang“, nach 204 und 200 läuft alles weiter.
+- `send`: Erneuerung mit Wiederholung samt Audio-Inhalt, Sitzung zu Ende, kein Zugang, Pforte nicht erreichbar oder hängend.
 - Warteschlange: Bei beendeter Sitzung und bei gestörter Pforte bleiben alle Aufnahmen erhalten.
 
 **Im Browser, mit echter lokaler Pforte und virtuellem Passkey:**

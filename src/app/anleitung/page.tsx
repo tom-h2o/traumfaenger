@@ -285,7 +285,7 @@ export default function Page() {
               "Morgenansage, Standardübung für die Nacht und Traumbilder lassen sich ebenfalls ein- und ausschalten.",
               "Realitätschecks: Dreimal am Tag, zwischen 9 und 21 Uhr und zu zufälligen Zeiten, fragt eine kurze Mitteilung, ob du gerade träumst. Schau dann wirklich nach, etwa auf deine Hände. Das geht nur in der App vom Home-Bildschirm und gilt für das Gerät, auf dem du es einschaltest. „Probe schicken“ zeigt, ob es ankommt.",
               "Die festen Audiotexte, also Ansagen und Übungen, erzeugt die App von selbst für deine Stimme und merkt sie sich auf dem Handy. Im Admin-Bereich kannst du sie vorab erzeugen und anhören.",
-              "Dort findest du auch den Verbrauch des Monats, deine Passkeys, einen neuen Wiederherstellungscode und den Export aller Daten als Datei.",
+              "Dort findest du auch den Verbrauch des Monats und den Export aller Daten als Datei.",
             ]}
           />
           <BackLink to="/einstellungen" className="btn btn-tonal btn-wide">
@@ -340,8 +340,10 @@ export default function Page() {
           <h2>Wo deine Daten liegen</h2>
           <List
             items={[
-              "Die App ist nur für dich. Angemeldet wirst du mit deinem Passkey, also mit Face ID.",
-              "Geht ein Gerät verloren, entferne seinen Passkey im Admin-Bereich: Es wird damit abgemeldet, spätestens nach einer halben Minute.",
+              "Die App ist nur für dich. Du meldest dich über login.040labs.de an, mit demselben Passkey wie bei deinen anderen 040labs-Apps, also mit Face ID.",
+              "Die Anmeldung hält 30 Tage und verlängert sich, solange du die App benutzt. Läuft sie mitten in einer Aufnahme ab, bleibt die Aufnahme auf dem Handy, bis du wieder angemeldet bist.",
+              "Abmelden in den Einstellungen gilt in diesem Browser für alle 040labs-Apps. Leg am besten auf einem zweiten Gerät einen weiteren Passkey an, das geht ebenfalls auf login.040labs.de.",
+              "Geht ein Gerät verloren, lässt es sich nicht in der App aussperren, sondern nur in der Pforte, dem Dienst hinter login.040labs.de. Danach kann es noch bis zu einer Stunde Zugang haben.",
               "Einträge, Nächte, Wochenrückblicke und Einstellungen stehen in deinem Google Sheet. Du kannst dort jederzeit lesen und ändern.",
               "Traumbilder und erzeugte Audiotexte liegen in einem privaten Speicher der App und sind nur angemeldet abrufbar.",
               "Zum Verarbeiten gehen die Aufnahmen an die Spracherkennung von Google, der erzählte Text an Claude und die Sätze, die vorgelesen werden, an ElevenLabs. Für das Bild erhält Google nur eine kurze Beschreibung der Szene ohne Namen.",

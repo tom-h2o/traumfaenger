@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Inter } from "next/font/google";
+import { KeepSignedIn } from "@/components/KeepSignedIn";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import "./globals.css";
 
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body>
         {children}
         <ServiceWorker />
+        <KeepSignedIn />
       </body>
     </html>
   );
