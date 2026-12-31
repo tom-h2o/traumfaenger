@@ -4,13 +4,14 @@ import sharp from "sharp";
 import type { Dream } from "@/lib/dream";
 import { describeScene } from "./ai";
 import { HttpError } from "./api";
-import { isProduction, requireEnv } from "./env";
+import { isProduction, requireEnv, requireModel } from "./env";
 import { updateDream } from "./journal";
 import { REFERENCE_IMAGE } from "./reference-image";
 import { readFileBytes, removeFile, writeFileBytes, type StoredFile } from "./store";
 import { recordUsage } from "./usage";
 
-const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL ?? "gemini-nano-banana-3";
+// Which model draws stands in the deployment's settings, see `requireModel`.
+const imageModel = () => requireModel("GEMINI_IMAGE_MODEL");
 
 /**
  * How long drawing may take. After a dream is saved, the picture is drawn in
@@ -53,9 +54,10 @@ async function generate(description: string): Promise<Buffer> {
       .toBuffer();
   }
 
+  const model = imageModel();
   // Only this short description goes to Google, never the dream itself.
   const interaction = await gemini().interactions.create({
-    model: IMAGE_MODEL,
+    model,
     input: [
       {
         type: "text",
@@ -71,7 +73,7 @@ Stil: ${STYLE}. Übernimm Linienführung, Farben und Stimmung des beigefügten B
   }, { timeout_ms: PICTURE_SECONDS * 1000 });
   recordUsage({
     service: "Google",
-    model: IMAGE_MODEL,
+    model,
     input: interaction.usage?.total_input_tokens ?? 0,
     output: interaction.usage?.total_output_tokens ?? 0,
   });

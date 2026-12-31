@@ -3,20 +3,28 @@ import { createHash } from "node:crypto";
 import { clip, CLIPS, type Clip } from "@/lib/clips";
 import { clampSpeed, type Mode, type Settings } from "@/lib/settings";
 import { HttpError } from "./api";
-import { isProduction } from "./env";
+import { isProduction, requireModel } from "./env";
 import { loadSettings } from "./settings";
 import { readFileBytes, readJson, writeFileBytes, writeJson } from "./store";
 import { recordUsage } from "./usage";
 
 const API = "https://api.elevenlabs.io";
-// The fast model: a question should follow the answer without a long pause.
-export const SPEECH_MODEL = process.env.ELEVENLABS_MODEL ?? "eleven_flash_v2_5";
 const TIMEOUT_MS = 20_000;
 
 /** Development only: a tone instead of a voice, so the flow can be tried without a key. */
 const mock = !isProduction && process.env.TRAUM_MOCK_AI === "1";
 
 export type Speech = { audio: ArrayBuffer; type: string };
+
+/**
+ * The model that speaks; a fast one, so that a question follows the answer
+ * without a long pause. Which one stands in the deployment's settings, see
+ * `requireModel`. Without a key the app stays silent and needs none.
+ */
+function speechModel(): string {
+  if (mock || !process.env.ELEVENLABS_API_KEY) return "";
+  return requireModel("ELEVENLABS_MODEL");
+}
 
 /** Thrown when no voice is set up. The app then shows its texts only. */
 export class NoVoiceError extends Error {}
@@ -114,20 +122,21 @@ async function resolveVoice(settings: Settings): Promise<string> {
 
 async function synthesize(text: string, voice: string, speed: number): Promise<Speech> {
   if (mock) return { audio: tone(), type: "audio/wav" };
+  const model = speechModel();
   const response = await elevenLabs(`/v1/text-to-speech/${encodeURIComponent(voice)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       text,
-      model_id: SPEECH_MODEL,
+      model_id: model,
       // The multilingual model detects the language itself and does not take this.
-      ...(SPEECH_MODEL.includes("multilingual") ? {} : { language_code: "de" }),
+      ...(model.includes("multilingual") ? {} : { language_code: "de" }),
       // Sent only when it differs, so the voice's own stored settings apply otherwise.
       ...(speed === 1 ? {} : { voice_settings: { speed } }),
     }),
   });
   // ElevenLabs bills by characters, so that is what goes into the usage sheet.
-  recordUsage({ service: "ElevenLabs", model: SPEECH_MODEL, input: text.length, output: 0 });
+  recordUsage({ service: "ElevenLabs", model, input: text.length, output: 0 });
   return { audio: await response.arrayBuffer(), type: response.headers.get("content-type") ?? "audio/mpeg" };
 }
 
@@ -166,7 +175,7 @@ const fileName = (voice: string, id: string, hash: string) =>
 /** Changes whenever the audio would sound different: text, tempo or model. */
 const fingerprint = (entry: Clip, settings: Settings) =>
   createHash("sha256")
-    .update(`${entry.text}|${settings.speed[entry.mode].toFixed(2)}|${SPEECH_MODEL}`)
+    .update(`${entry.text}|${settings.speed[entry.mode].toFixed(2)}|${speechModel()}`)
     .digest("hex")
     .slice(0, 16);
 

@@ -30,6 +30,8 @@ Die Sprachausgabe braucht `ELEVENLABS_API_KEY`. Ohne Schlüssel zeigt die App al
 4. Die Umgebungsvariablen aus [`.env.example`](.env.example) in Vercel eintragen.
 5. Die App unter einer Adresse auf `.040labs.de` betreiben, denn nur dorthin schickt der Browser den Zugang der Pforte. In der Pforte mit dem Kürzel `traumfaenger` eintragen und das eigene Konto mit der Rolle `admin` freischalten.
 
+**KI-Modelle:** Welches Modell eine Aufgabe erledigt, steht nur in den Variablen `CLAUDE_FOLLOW_UP_MODEL`, `CLAUDE_ENTRY_MODEL`, `GEMINI_TRANSCRIBE_MODEL`, `GEMINI_IMAGE_MODEL` und `ELEVENLABS_MODEL`, nirgends im Code. Fehlt eine, bricht die betroffene Funktion mit einer Meldung ab, die die Variable nennt; ein Traum wird dann so gespeichert, wie er erzählt wurde. Modell wechseln: Variable in Vercel zuerst für Preview ändern, neu deployen, dann für Production ändern und neu deployen. Eine geänderte Variable wirkt erst nach einem neuen Deployment.
+
 In Vorschauen kann man sich nicht anmelden: Sie laufen unter `*.vercel.app` und hängen am echten Tagebuch. Der Testnutzer ist dort deshalb gesperrt.
 
 Die App legt die Blätter „Träume“, „Nächte“, „Traumzeichen“, „Wochen“, „Einstellungen“ und „Verbrauch“ selbst an. Spalten findet sie über ihre Überschrift, du kannst sie im Sheet also umsortieren oder eigene ergänzen. Das Blatt „Traumzeichen“ schreibt die App nach jedem Eintrag neu; eigene Änderungen dort gehen verloren.

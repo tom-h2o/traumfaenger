@@ -17,6 +17,18 @@ export function requireEnv(name: string): string {
 }
 
 /**
+ * The name of the AI model for one task. It stands in the deployment's
+ * settings and nowhere in the code: a change of model is then a setting, and
+ * a setting that is missing fails with its name, instead of an older model
+ * quietly doing the work.
+ */
+export function requireModel(name: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new ConfigError(`Einstellung ${name} fehlt: Sie nennt das KI-Modell für diese Aufgabe.`);
+  return value;
+}
+
+/**
  * Hosts this deployment may be reached under. With APP_ORIGIN set, only that
  * one counts. Without it, the Vercel-assigned hosts and localhost are accepted,
  * which keeps preview deployments and local development working.

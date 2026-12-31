@@ -48,6 +48,8 @@ beforeEach(async () => {
   limits.length = 0;
   usage.length = 0;
   vi.stubEnv("ANTHROPIC_API_KEY", "test");
+  vi.stubEnv("CLAUDE_FOLLOW_UP_MODEL", "claude-sonnet-5-6");
+  vi.stubEnv("CLAUDE_ENTRY_MODEL", "claude-opus-5-6");
   vi.resetModules();
   ai = await import("@/lib/server/ai");
   Anthropic = (await import("@anthropic-ai/sdk")).default as unknown as typeof Anthropic;
@@ -138,6 +140,31 @@ describe("structured answers from Claude", () => {
     expect(timeout).toHaveBeenCalledWith(30_000);
     expect(limits[0]?.signal).toBe(timeout.mock.results[0].value);
     timeout.mockRestore();
+  });
+});
+
+describe("which model does the work", () => {
+  it("is whatever the setting names, with no name of its own in the code", async () => {
+    vi.stubEnv("CLAUDE_FOLLOW_UP_MODEL", "claude-neu-1");
+    answers.push(reply("end_turn", { fertig: false, frage: "Wie war das Wasser?" }, "claude-neu-1"));
+    await ask();
+    expect(requests[0].model).toBe("claude-neu-1");
+  });
+
+  it("is never guessed: without the setting the call fails and names it", async () => {
+    vi.stubEnv("CLAUDE_FOLLOW_UP_MODEL", "");
+    await expect(ask()).rejects.toThrow("Einstellung CLAUDE_FOLLOW_UP_MODEL fehlt");
+    expect(requests).toHaveLength(0);
+  });
+
+  it("fails the same way for writing and for listening", async () => {
+    vi.stubEnv("CLAUDE_ENTRY_MODEL", " ");
+    vi.stubEnv("GEMINI_TRANSCRIBE_MODEL", "");
+    const facts = { dreams: [], previousCount: 0, newSigns: [], recurringSigns: [], nights: [] };
+    await expect(ai.weekOpening(facts as unknown as Parameters<Ai["weekOpening"]>[0])).rejects.toThrow(
+      "Einstellung CLAUDE_ENTRY_MODEL fehlt",
+    );
+    await expect(ai.transcribe(Buffer.from("x"), "audio/mp4")).rejects.toThrow("Einstellung GEMINI_TRANSCRIBE_MODEL fehlt");
   });
 });
 

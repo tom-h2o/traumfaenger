@@ -5,14 +5,15 @@ import { createPartFromBase64, GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { formatDate, type Dream, type FollowUp, type Night } from "@/lib/dream";
 import { HttpError } from "./api";
-import { isProduction, requireEnv } from "./env";
+import { isProduction, requireEnv, requireModel } from "./env";
 import { recordUsage } from "./usage";
 
 // The quicker model asks the follow-up questions and writes short sentences;
 // the stronger one writes the entry, where quality matters more than speed.
-const FOLLOW_UP_MODEL = process.env.CLAUDE_FOLLOW_UP_MODEL ?? "claude-sonnet-5-6";
-const ENTRY_MODEL = process.env.CLAUDE_ENTRY_MODEL ?? "claude-opus-5-6";
-const TRANSCRIBE_MODEL = process.env.GEMINI_TRANSCRIBE_MODEL ?? "gemini-3.5-flash";
+// Which models these are stands in the deployment's settings, see `requireModel`.
+const followUpModel = () => requireModel("CLAUDE_FOLLOW_UP_MODEL");
+const entryModel = () => requireModel("CLAUDE_ENTRY_MODEL");
+const transcribeModel = () => requireModel("GEMINI_TRANSCRIBE_MODEL");
 
 export const MAX_FOLLOW_UPS = 3;
 
@@ -152,14 +153,15 @@ export function spokenText(response: Heard): string {
 
 export async function transcribe(audio: Buffer, mimeType: string, kind: RecordingKind = "traum"): Promise<string> {
   if (mock) return MOCK_TEXTS[kind];
+  const model = transcribeModel();
   const response = await gemini().models.generateContent({
-    model: TRANSCRIBE_MODEL,
+    model,
     contents: [createPartFromBase64(audio.toString("base64"), mimeType), PROMPTS[kind]],
     config: { temperature: 0, abortSignal: AbortSignal.timeout(PATIENCE.listening * 1000) },
   });
   recordUsage({
     service: "Google",
-    model: TRANSCRIBE_MODEL,
+    model,
     input: response.usageMetadata?.promptTokenCount ?? 0,
     output: response.usageMetadata?.candidatesTokenCount ?? 0,
   });
@@ -219,7 +221,7 @@ export async function nextQuestion(input: {
   const first = input.followUps.length === 0;
   const result = await structured(PATIENCE.quick, (limit) =>
     claude().beta.messages.parse({
-      model: FOLLOW_UP_MODEL,
+      model: followUpModel(),
       max_tokens: 4000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -347,7 +349,7 @@ Seltsames: ${input.known.oddities.join(", ") || "noch keine"}
   // default fallback model within the same call instead of failing the entry.
   const result = await structured(PATIENCE.writing, (limit) =>
     claude().beta.messages.parse({
-      model: ENTRY_MODEL,
+      model: entryModel(),
       max_tokens: 12000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -423,7 +425,7 @@ export async function interpret(dream: Dream, days: DayContext): Promise<string>
     .join("\n\n");
 
   const response = await claude().beta.messages.create({
-    model: ENTRY_MODEL,
+    model: entryModel(),
     max_tokens: 8000,
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
@@ -456,7 +458,7 @@ export async function describeScene(dream: Dream): Promise<string> {
   if (mock) return "Ein Haus am Meer, in dessen Flur das Wasser steht. Zwei Gestalten sehen zu.";
   const result = await structured(PATIENCE.quick, (limit) =>
     claude().beta.messages.parse({
-      model: FOLLOW_UP_MODEL,
+      model: followUpModel(),
       max_tokens: 4000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -481,7 +483,7 @@ export async function intentionSentence(wish: string): Promise<string> {
   if (mock) return "Heute Nacht fliege ich über das Meer.";
   const result = await structured(PATIENCE.quick, (limit) =>
     claude().beta.messages.parse({
-      model: FOLLOW_UP_MODEL,
+      model: followUpModel(),
       max_tokens: 4000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -562,7 +564,7 @@ export async function weekOpening(facts: WeekFacts): Promise<WeekOpening> {
   }
   const result = await structured(PATIENCE.writing, (limit) =>
     claude().beta.messages.parse({
-      model: ENTRY_MODEL,
+      model: entryModel(),
       max_tokens: 12000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -609,7 +611,7 @@ export async function weekEnding(
   }
   const result = await structured(PATIENCE.writing, (limit) =>
     claude().beta.messages.parse({
-      model: ENTRY_MODEL,
+      model: entryModel(),
       max_tokens: 12000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
