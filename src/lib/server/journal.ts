@@ -10,11 +10,20 @@ import {
   type Row,
   type StoredRow,
 } from "./tables";
+import { alone } from "./turns";
 
 const DREAMS = "Träume";
 const NIGHTS = "Nächte";
 const SIGNS = "Traumzeichen";
 const WEEKS = "Wochen";
+
+/**
+ * The first entry of a night is "look whether it is there, then add it". Two
+ * requests that do this at the same moment both find nothing and both add: the
+ * app sends a dream again while its first save still runs. So what adds to a
+ * night runs alone, and looks again once it is its turn.
+ */
+const addingTo = <T>(date: string, work: () => Promise<T>) => alone(`nacht-${date}`, work);
 
 const DREAM_COLUMNS = [
   "ID",
@@ -140,16 +149,23 @@ export async function findDream(id: string): Promise<Dream | null> {
  * dream: its row is completed rather than a second one written.
  */
 export async function saveDream(dream: Dream, options: { takeNightNote?: boolean } = {}): Promise<Dream> {
-  const rows = await readRows(DREAMS, DREAM_COLUMNS);
+  const find = async () => {
+    const rows = await readRows(DREAMS, DREAM_COLUMNS);
+    return (
+      rows.find((row) => row.values.ID === dream.id) ??
+      (options.takeNightNote
+        ? rows.find((row) => row.values.Datum === dream.date && isNightNote(rowToDream(row)))
+        : undefined)
+    );
+  };
   const existing =
-    rows.find((row) => row.values.ID === dream.id) ??
-    (options.takeNightNote
-      ? rows.find((row) => row.values.Datum === dream.date && isNightNote(rowToDream(row)))
-      : undefined);
-  if (!existing) {
-    await appendRow(DREAMS, DREAM_COLUMNS, dreamToRow(dream));
-    return dream;
-  }
+    (await find()) ??
+    (await addingTo(dream.date, async () => {
+      const meanwhile = await find();
+      if (!meanwhile) await appendRow(DREAMS, DREAM_COLUMNS, dreamToRow(dream));
+      return meanwhile;
+    }));
+  if (!existing) return dream;
   // What only the stored row knows must survive a retry of the same save.
   const before = rowToDream(existing);
   const merged: Dream = {
@@ -187,7 +203,10 @@ function holdsNote(notes: string, text: string): boolean {
  * Keeps a few words whispered during the night until the morning. All notes of
  * one night share a row. Sending the same words twice changes nothing.
  */
-export async function addNightNote(input: { id: string; date: string; text: string }): Promise<Dream> {
+export const addNightNote = (input: { id: string; date: string; text: string }): Promise<Dream> =>
+  addingTo(input.date, () => noteDown(input));
+
+async function noteDown(input: { id: string; date: string; text: string }): Promise<Dream> {
   const rows = await readRows(DREAMS, DREAM_COLUMNS);
   const open = rows.find((row) => row.values.Datum === input.date && isNightNote(rowToDream(row)));
   if (open) {
@@ -277,9 +296,13 @@ export type NightChanges = Partial<Omit<Night, "date">>;
  * remembered dream is never overwritten by a later "no": one dream settles it.
  */
 export async function setNight(date: string, changes: NightChanges): Promise<void> {
-  const rows = await readRows(NIGHTS, NIGHT_COLUMNS);
-  const existing = rows.find((row) => row.values.Datum === date);
+  const find = async () => (await readRows(NIGHTS, NIGHT_COLUMNS)).find((row) => row.values.Datum === date);
+  const existing = await find();
+  if (existing) return writeNight(date, changes, existing);
+  await addingTo(date, async () => writeNight(date, changes, await find()));
+}
 
+async function writeNight(date: string, changes: NightChanges, existing: StoredRow | undefined): Promise<void> {
   const cells: Row = {};
   if (changes.remembered !== undefined && changes.remembered !== null) {
     if (changes.remembered || existing?.values["Traum erinnert"] !== "ja") {

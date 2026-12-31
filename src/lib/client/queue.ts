@@ -25,6 +25,12 @@ export type QueuedRecording = {
   question: string;
   audio: Blob;
   createdAt: number;
+  /**
+   * Nothing at all was heard in it, and it was left out when the words were
+   * read. Whoever reads them later leaves it out as well: handed near silence,
+   * the speech recognition may write sentences nobody said.
+   */
+  silent?: boolean;
 };
 
 const DB_NAME = "traumfaenger";
@@ -76,6 +82,23 @@ export async function removeDream(dreamId: string): Promise<void> {
       for (const recording of mine) transaction.objectStore(STORE).delete(recording.id);
       transaction.oncomplete = () => resolve();
       transaction.onerror = () => reject(transaction.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/** Marks one piece of a dream as holding nothing but silence. The recording itself stays. */
+export async function leaveOut(dreamId: string, order: number): Promise<void> {
+  const mine = (await queued()).filter((recording) => recording.dreamId === dreamId && recording.order === order);
+  const db = await open();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(STORE, "readwrite");
+      for (const recording of mine) transaction.objectStore(STORE).put({ ...recording, silent: true });
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+      transaction.onabort = () => reject(transaction.error);
     });
   } finally {
     db.close();

@@ -57,6 +57,22 @@
   cursor: pointer;
 }
 
+/* A recording that could not be saved: set apart, with its two choices side by side. */
+.stuck {
+  width: 100%;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: 1.25rem;
+  text-align: left;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* The two ways on below the night: each in its own half, mirrored about the thread. */
 .links {
   display: grid;

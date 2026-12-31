@@ -6,11 +6,12 @@ import { ApiError, deleteJson, getJson, goToSignIn, postJson } from "@/lib/clien
 import { keepClipsReady } from "@/lib/client/audio";
 import { accessStatus } from "@/lib/client/pforte";
 import { darkAt } from "@/lib/client/clock";
-import { uploadWaiting } from "@/lib/client/dreams";
+import { stuckRecordings, uploadWaiting, type StuckRecording } from "@/lib/client/dreams";
 import { waitingDreams } from "@/lib/client/queue";
 import { fetchSettings } from "@/lib/client/settings";
 import { localDate, nightDate, weekStart, type Week } from "@/lib/dream";
 import styles from "./Home.module.css";
+import { Stuck } from "./Stuck";
 import { Timeline, type Stop } from "./Timeline";
 
 const EVENING: Stop = { id: "abend", href: "/abend", name: "Abend", when: "vor dem Einschlafen" };
@@ -48,6 +49,15 @@ function partOfDay(): string {
 }
 
 type Waiting = { count: number; state: "idle" | "uploading" | "offline" };
+
+/**
+ * What waits on this device: the recordings the app still tries by itself, and
+ * those it has set aside after several failures.
+ */
+async function onDevice(): Promise<{ count: number; stuck: StuckRecording[] }> {
+  const stuck = await stuckRecordings().catch(() => []);
+  return { count: Math.max(0, (await waitingDreams()) - stuck.length), stuck };
+}
 type Done = { abend: boolean; fluestern: boolean; nacht: boolean; morgen: { id: string; title: string } | null };
 const NOTHING_DONE: Done = { abend: false, fluestern: false, nacht: false, morgen: null };
 
@@ -55,6 +65,7 @@ export function Home() {
   // Greeting and order depend on the device's clock, so they are filled in after loading.
   const [now, setNow] = useState<{ hour: number; sunday: boolean } | null>(null);
   const [waiting, setWaiting] = useState<Waiting>({ count: 0, state: "idle" });
+  const [stuck, setStuck] = useState<StuckRecording[]>([]);
   const [noDream, setNoDream] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [askBackAsleep, setAskBackAsleep] = useState(false);
   /** What of this night is already done. */
@@ -87,9 +98,16 @@ export function Home() {
     (async () => {
       const today = new Date();
       setNow({ hour: today.getHours(), sunday: today.getDay() === 0 });
-      const count = await waitingDreams();
+      const { count, stuck: held } = await onDevice();
       if (cancelled) return;
+      setStuck(held);
       setWaiting({ count, state: count > 0 ? "uploading" : "idle" });
+      const recount = async (state: Waiting["state"]) => {
+        const now = await onDevice();
+        if (cancelled) return;
+        setStuck(now.stuck);
+        setWaiting({ count: now.count, state });
+      };
       try {
         const access = await accessStatus({ role: "admin" });
         if (cancelled) return;
@@ -125,15 +143,14 @@ export function Home() {
 
         if (count > 0) {
           await uploadWaiting();
-          if (!cancelled) setWaiting({ count: await waitingDreams(), state: "idle" });
+          await recount("idle");
           // What was just handed in counts as done as well.
           void marks();
         }
       } catch (error) {
         if (cancelled) return;
         // Without a connection the recordings simply keep waiting.
-        const offline = error instanceof ApiError && error.offline;
-        setWaiting({ count: await waitingDreams(), state: offline ? "offline" : "idle" });
+        await recount(error instanceof ApiError && error.offline ? "offline" : "idle");
       }
     })();
     return () => {
@@ -234,6 +251,10 @@ export function Home() {
             {waiting.state === "offline" && " auf eine Verbindung"}
           </p>
         )}
+        {stuck.map((recording) => (
+          // Saved or discarded: the page is looked at afresh, as after a mode was closed.
+          <Stuck key={recording.dreamId} recording={recording} onChange={() => setVisit((count) => count + 1)} />
+        ))}
 
         {/* After a dream is told this is asked on its screen. Here only once the morning's
             telling is settled, so that it does not stand in its way. */}

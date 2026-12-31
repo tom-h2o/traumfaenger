@@ -12,6 +12,12 @@ import { recordUsage } from "./usage";
 
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL ?? "gemini-nano-banana-3";
 
+/**
+ * How long drawing may take. After a dream is saved, the picture is drawn in
+ * what is left of that request's time; one that hangs must not use it all up.
+ */
+const PICTURE_SECONDS = 60;
+
 /** Added to every picture, so all of them look like pages of one diary. */
 const STYLE = "feine Bernstein-Linien auf Nachthimmel, wie eine Tagebuchskizze";
 
@@ -62,7 +68,7 @@ Stil: ${STYLE}. Übernimm Linienführung, Farben und Stimmung des beigefügten B
     response_format: { type: "image", aspect_ratio: "1:1", image_size: "1K" },
     // Nothing of this is kept at Google for later retrieval.
     store: false,
-  });
+  }, { timeout_ms: PICTURE_SECONDS * 1000 });
   recordUsage({
     service: "Google",
     model: IMAGE_MODEL,

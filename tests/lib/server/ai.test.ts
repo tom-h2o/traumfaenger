@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /** Answers the fake Claude gives, in order; an Error is thrown instead. */
 const answers: unknown[] = [];
 const requests: { model: string; fallbacks?: unknown }[] = [];
+/** The limit each request was sent with, in the same order. */
+const limits: ({ signal?: AbortSignal } | undefined)[] = [];
 const usage: { model: string }[] = [];
 
 vi.mock("@anthropic-ai/sdk", () => {
@@ -13,8 +15,9 @@ vi.mock("@anthropic-ai/sdk", () => {
     static APIError = APIError;
     beta = {
       messages: {
-        parse: vi.fn(async (params: { model: string; fallbacks?: unknown }) => {
+        parse: vi.fn(async (params: { model: string; fallbacks?: unknown }, options?: { signal?: AbortSignal }) => {
           requests.push(params);
+          limits.push(options);
           const answer = answers.shift();
           if (answer instanceof Error) throw answer;
           return answer;
@@ -42,6 +45,7 @@ const ask = () => ai.nextQuestion({ transcript: "Ich war am Meer.", followUps: [
 beforeEach(async () => {
   answers.length = 0;
   requests.length = 0;
+  limits.length = 0;
   usage.length = 0;
   vi.stubEnv("ANTHROPIC_API_KEY", "test");
   vi.resetModules();
@@ -102,5 +106,63 @@ describe("structured answers from Claude", () => {
     expect(opening).toEqual({ summary: "Z", exercise: "N", question: "F" });
     expect(requests[0].model).toBe("claude-opus-5-6");
     expect(usage[0].model).toBe("claude-opus-5-6");
+  });
+
+  it("gives writing more time than a question, and still less than its route has", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    answers.push(reply("end_turn", { zusammenfassung: "Z", nachtuebung: "N", frage: "F" }, "claude-opus-5-6"));
+    await ai.weekOpening({
+      dreams: [],
+      previousCount: 0,
+      newSigns: [],
+      recurringSigns: [],
+      nights: [],
+    } as unknown as Parameters<Ai["weekOpening"]>[0]);
+    expect(timeout).toHaveBeenCalledWith(100_000);
+    expect(limits[0]?.signal).toBe(timeout.mock.results[0].value);
+    timeout.mockRestore();
+  });
+
+  it("uses one limit for both tries", async () => {
+    answers.push(reply("schema_enforcement_failed", null), reply("end_turn", { fertig: false, frage: "Wer war da?" }));
+    await ask();
+    expect(limits[0]?.signal).toBeDefined();
+    expect(limits[1]?.signal).toBe(limits[0]?.signal);
+  });
+
+  it("never waits for an answer without a limit: a route is cut off after a fixed time", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    answers.push(reply("end_turn", { fertig: false, frage: "Wie war das Wasser?" }));
+    await ask();
+    // A question must come quickly: the browser gives up after 45 seconds.
+    expect(timeout).toHaveBeenCalledWith(30_000);
+    expect(limits[0]?.signal).toBe(timeout.mock.results[0].value);
+    timeout.mockRestore();
+  });
+});
+
+describe("the words of a recording", () => {
+  it("takes an empty answer for silence when the model ended of its own accord", () => {
+    expect(ai.spokenText({ text: "", candidates: [{ finishReason: "STOP" }] })).toBe("");
+    expect(ai.spokenText({ candidates: [{}] })).toBe("");
+  });
+
+  it("does not take it for silence when the model gave no answer at all", () => {
+    expect(() => ai.spokenText({})).toThrow("nicht gelesen");
+    expect(() => ai.spokenText({ candidates: [] })).toThrow("nicht gelesen");
+  });
+
+  it("returns what was said", () => {
+    expect(ai.spokenText({ text: " Ich war am Meer. ", candidates: [{ finishReason: "STOP" }] })).toBe("Ich war am Meer.");
+  });
+
+  it("does not take a blocked recording for silence, or it would be thrown away", () => {
+    expect(() => ai.spokenText({ promptFeedback: { blockReason: "PROHIBITED_CONTENT" } })).toThrow("nicht gelesen");
+    expect(() => ai.spokenText({ text: "", candidates: [{ finishReason: "SAFETY" }] })).toThrow("nicht gelesen");
+    expect(() => ai.spokenText({ candidates: [{ finishReason: "MAX_TOKENS" }] })).toThrow("nicht gelesen");
+  });
+
+  it("keeps the words that came before an answer was cut off", () => {
+    expect(ai.spokenText({ text: "Ich war am", candidates: [{ finishReason: "MAX_TOKENS" }] })).toBe("Ich war am");
   });
 });

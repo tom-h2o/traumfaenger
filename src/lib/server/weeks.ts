@@ -39,8 +39,16 @@ async function gather(start: string): Promise<{ facts: WeekFacts; candidates: st
   };
 }
 
-/** Begins the review of a week: summary, night practice and one question. */
+/**
+ * Begins the review of a week: summary, night practice and one question. A week
+ * that is already stored is given back as it is: a page that is out of date, or
+ * a second tap, must never wipe an answer and a closing, and a review that was
+ * left half way goes on with the question it asked. Deleting it in the logbook
+ * makes room for a new one.
+ */
 export async function startWeek(start: string): Promise<Week> {
+  const stored = (await listWeeks()).find((week) => week.start === start);
+  if (stored) return stored;
   const { facts, candidates } = await gather(start);
   const base = {
     start,

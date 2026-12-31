@@ -1,24 +1,20 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { isNightNote, type Dream } from "@/lib/dream";
 import { api, HttpError, json } from "@/lib/server/api";
-import { draftEntry, fallbackTitle } from "@/lib/server/dreams";
-import {
-  deleteDream,
-  listDreams,
-  listNights,
-  rewriteSigns,
-  saveDream,
-  setNight,
-  updateDream,
-} from "@/lib/server/journal";
+import { keepDream } from "@/lib/server/dreams";
+import { deleteDream, findDream, listDreams, rewriteSigns, updateDream } from "@/lib/server/journal";
 import { drawPicture, removePicture } from "@/lib/server/pictures";
 import { loadSettings } from "@/lib/server/settings";
+import { unlessRunning } from "@/lib/server/turns";
 import { dateSchema, followUpsSchema, parseBody, transcriptSchema } from "@/lib/server/validate";
 
-// Writing the entry can take a while on a long dream, and the picture is drawn
-// after the answer has been sent.
+// Writing the entry can take a while on a long dream, a second request for the
+// same dream waits for the first, and the picture is drawn after the answer
+// has been sent.
 export const maxDuration = 180;
+
+/** Longer than drawing a picture takes; a request cut off while drawing gives way after that. */
+const PICTURE_SECONDS = 150;
 
 export const GET = api(async ({ request }) => {
   const id = new URL(request.url).searchParams.get("id");
@@ -38,52 +34,18 @@ const Body = z.object({
   source: z.enum(["morgen", "nacht"]).default("morgen"),
 });
 
-function fullTranscript(body: z.infer<typeof Body>): string {
-  const parts = [body.transcript.trim()];
-  for (const { question, answer } of body.followUps) {
-    parts.push(`Rückfrage: ${question}\nAntwort: ${answer.trim()}`);
-  }
-  return parts.join("\n\n");
-}
-
 export const POST = api(async ({ request, origin }) => {
   const body = await parseBody(request, Body);
-  const [dreams, nights, settings] = await Promise.all([listDreams(), listNights(), loadSettings()]);
+  // Whether pictures are wanted is asked meanwhile; not knowing it must not cost the dream.
+  const settings = loadSettings().catch((error) => {
+    console.error("Einstellungen nicht lesbar: der Traum bleibt ohne Bild", error);
+    return null;
+  });
+  const { dream, complete } = await keepDream(body);
 
-  // Words whispered during the night belong to the dream told in the morning.
-  const morning = body.source === "morgen";
-  const nightNote =
-    dreams.find((dream) => dream.id === body.id)?.nightNote ||
-    (morning ? dreams.find((dream) => dream.date === body.date && isNightNote(dream))?.nightNote : "") ||
-    "";
-
-  const draft = await draftEntry({ ...body, nightNote, dreams, nights });
-
-  const dream: Dream = await saveDream(
-    {
-      id: body.id,
-      date: body.date,
-      createdAt: new Date().toISOString(),
-      title: draft?.title || fallbackTitle(body.date),
-      summary: draft?.summary ?? "",
-      transcript: fullTranscript(body),
-      nightNote,
-      people: draft?.people ?? [],
-      places: draft?.places ?? [],
-      feelings: draft?.feelings ?? [],
-      oddities: draft?.oddities ?? [],
-      clarity: draft?.clarity ?? null,
-      lucid: draft?.lucid ?? null,
-      interpretation: "",
-      imageUrl: "",
-      imagePrompt: draft?.imagePrompt ?? "",
-      relation: draft?.relation ?? "",
-    },
-    { takeNightNote: morning },
-  );
-  await setNight(body.date, { remembered: true });
-
-  const drawing = settings.images && Boolean(draft) && !dream.imageUrl;
+  // The same for a dream that was already stored: the request that stored it
+  // may have been cut off before its signs were counted and its picture drawn.
+  const drawing = Boolean((await settings)?.images) && complete && !dream.imageUrl;
   after(async () => {
     try {
       await rewriteSigns(await listDreams());
@@ -92,13 +54,17 @@ export const POST = api(async ({ request, origin }) => {
     }
     if (!drawing) return;
     try {
-      await drawPicture(dream, origin);
+      // The app may have sent this dream twice: one of the two requests draws.
+      await unlessRunning(`bild-${dream.id}`, PICTURE_SECONDS, async () => {
+        if ((await findDream(dream.id))?.imageUrl) return;
+        await drawPicture(dream, origin);
+      });
     } catch (error) {
       console.error("Traumbild konnte nicht erzeugt werden", error);
     }
   });
 
-  return json({ dream, complete: draft !== null, drawing });
+  return json({ dream, complete, drawing });
 });
 
 const words = z.string().trim().min(1).max(200);

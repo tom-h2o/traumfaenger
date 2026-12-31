@@ -12,7 +12,7 @@ vi.mock("@vercel/blob", () => {
   const store = (name: string, body: string) => blobs.set(name, { body, etag: `"${++version}"` });
   return {
     BlobPreconditionFailedError,
-    del: vi.fn(),
+    del: vi.fn(async (name: string) => void blobs.delete(name)),
     get: vi.fn(async (name: string) => {
       const blob = blobs.get(name);
       if (!blob) return null;
@@ -73,5 +73,46 @@ describe("changeJson in the Blob store", () => {
 
     expect(await store.changeJson("plan.json", () => undefined)).toEqual({ done: 1 });
     expect(blobs.get("plan.json")!.etag).toBe(etag);
+  });
+});
+
+describe("claim", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("gives a turn to one of two that ask at the same moment", async () => {
+    const [first, second] = await Promise.all([store.claim("traum-a", 200), store.claim("traum-a", 200)]);
+    expect([first, second].filter(Boolean)).toHaveLength(1);
+  });
+
+  it("does not hold up another name", async () => {
+    expect(await store.claim("traum-a", 200)).not.toBeNull();
+    expect(await store.claim("traum-b", 200)).not.toBeNull();
+  });
+
+  it("is free again once it was given back", async () => {
+    const release = await store.claim("traum-a", 200);
+    expect(await store.claim("traum-a", 200)).toBeNull();
+    await release!();
+    expect(await store.claim("traum-a", 200)).not.toBeNull();
+  });
+
+  it("leaves nothing behind once every turn was given back", async () => {
+    const first = await store.claim("traum-a", 200);
+    const second = await store.claim("traum-b", 200);
+    await first!();
+    await second!();
+    expect(JSON.parse(blobs.get("laeuft.json")!.body)).toEqual({});
+  });
+
+  it("passes on when its holder never gave it back: a request may be cut off half way", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const stale = await store.claim("traum-a", 200);
+    vi.advanceTimersByTime(199_000);
+    expect(await store.claim("traum-a", 200)).toBeNull();
+    vi.advanceTimersByTime(2_000);
+    expect(await store.claim("traum-a", 200)).not.toBeNull();
+    // Given back late, it must not take the turn away from the one who holds it now.
+    await stale!();
+    expect(await store.claim("traum-a", 200)).toBeNull();
   });
 });

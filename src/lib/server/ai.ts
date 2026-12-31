@@ -22,6 +22,17 @@ const mock = !isProduction && process.env.TRAUM_MOCK_AI === "1";
 let anthropic: Anthropic | null = null;
 const claude = () => (anthropic ??= new Anthropic({ apiKey: requireEnv("ANTHROPIC_API_KEY") }));
 
+/**
+ * How long a model may take to answer, in seconds, with every retry counted
+ * in. A route is cut off after a fixed time (its maxDuration), and whatever it
+ * had not stored by then is lost; so a call ends well before that and fails
+ * like any other, which lets the caller store what was said as it is.
+ * `quick`: a question or a sentence the person is waiting for, and the browser
+ * gives up on after 45 seconds. `writing`: an entry, a review, a reading.
+ */
+const PATIENCE = { quick: 30, writing: 100, listening: 120 };
+const within = (seconds: number) => ({ signal: AbortSignal.timeout(seconds * 1000) });
+
 /** What every structured request gives back, whatever its schema. */
 type Parsed<T> = {
   model: string;
@@ -35,13 +46,19 @@ type Parsed<T> = {
  * when there is nothing to trust: a refusal (after the fallback model, too),
  * or output that never matched the schema. A second try often succeeds in
  * that case, so there is one. Usage is noted for every answer that arrives.
+ * `seconds`: how long all of it may take; past that it fails like any call.
  */
-async function structured<T>(request: () => Promise<Parsed<T>>): Promise<T | null> {
+async function structured<T>(
+  seconds: number,
+  request: (limit: { signal: AbortSignal }) => Promise<Parsed<T>>,
+): Promise<T | null> {
+  // One limit for both tries: together they must fit into the route's time.
+  const limit = within(seconds);
   for (let attempt = 1; ; attempt++) {
     const last = attempt >= 2;
     let response: Parsed<T>;
     try {
-      response = await request();
+      response = await request(limit);
     } catch (error) {
       // JSON cut short cannot be parsed. Errors from the API itself are something else.
       const unreadable = error instanceof Anthropic.AnthropicError && !(error instanceof Anthropic.APIError);
@@ -106,12 +123,39 @@ const MOCK_TEXTS: Record<RecordingKind, string> = {
   satz: "Ich möchte vom Fliegen über das Meer träumen.",
 };
 
+/** What the speech recognition answers, as far as it matters here. */
+type Heard = {
+  text?: string;
+  promptFeedback?: { blockReason?: string };
+  candidates?: { finishReason?: string }[];
+};
+
+/**
+ * The words of a recording. An empty answer means silence only when the model
+ * said so itself: it answered, and ended of its own accord. No answer at all,
+ * or one that was blocked or cut off, says nothing about the recording, and
+ * whoever took it for silence would throw the recording away: it fails
+ * instead, and the recording stays on the device.
+ */
+export function spokenText(response: Heard): string {
+  const text = (response.text ?? "").trim();
+  if (text) return text;
+  const blocked = response.promptFeedback?.blockReason;
+  const answer = response.candidates?.[0];
+  const ended = answer?.finishReason;
+  if (blocked || !answer || (ended && ended !== "STOP" && ended !== "FINISH_REASON_UNSPECIFIED")) {
+    console.error("Spracherkennung ohne Text", { blocked, ended, answers: response.candidates?.length ?? 0 });
+    throw new HttpError(422, "Die Spracherkennung hat diese Aufnahme nicht gelesen.");
+  }
+  return "";
+}
+
 export async function transcribe(audio: Buffer, mimeType: string, kind: RecordingKind = "traum"): Promise<string> {
   if (mock) return MOCK_TEXTS[kind];
   const response = await gemini().models.generateContent({
     model: TRANSCRIBE_MODEL,
     contents: [createPartFromBase64(audio.toString("base64"), mimeType), PROMPTS[kind]],
-    config: { temperature: 0 },
+    config: { temperature: 0, abortSignal: AbortSignal.timeout(PATIENCE.listening * 1000) },
   });
   recordUsage({
     service: "Google",
@@ -119,7 +163,7 @@ export async function transcribe(audio: Buffer, mimeType: string, kind: Recordin
     input: response.usageMetadata?.promptTokenCount ?? 0,
     output: response.usageMetadata?.candidatesTokenCount ?? 0,
   });
-  return (response.text ?? "").trim();
+  return spokenText(response);
 }
 
 // --- Follow-up questions ---------------------------------------------------
@@ -173,7 +217,7 @@ export async function nextQuestion(input: {
   }
 
   const first = input.followUps.length === 0;
-  const result = await structured(() =>
+  const result = await structured(PATIENCE.quick, (limit) =>
     claude().beta.messages.parse({
       model: FOLLOW_UP_MODEL,
       max_tokens: 4000,
@@ -194,7 +238,7 @@ export async function nextQuestion(input: {
           }`,
         },
       ],
-    }),
+    }, limit),
   );
   if (!result || result.fertig) return null;
   return result.frage.trim() || null;
@@ -301,7 +345,7 @@ Seltsames: ${input.known.oddities.join(", ") || "noch keine"}
 
   // If a safety classifier declines the request, the API retries on its
   // default fallback model within the same call instead of failing the entry.
-  const result = await structured(() =>
+  const result = await structured(PATIENCE.writing, (limit) =>
     claude().beta.messages.parse({
       model: ENTRY_MODEL,
       max_tokens: 12000,
@@ -320,7 +364,7 @@ Seltsames: ${input.known.oddities.join(", ") || "noch keine"}
             .join("\n\n"),
         },
       ],
-    }),
+    }, limit),
   );
   if (!result) return null;
   return {
@@ -386,7 +430,7 @@ export async function interpret(dream: Dream, days: DayContext): Promise<string>
     output_config: { effort: "medium" },
     system: INTERPRET_SYSTEM,
     messages: [{ role: "user", content: context }],
-  });
+  }, within(PATIENCE.writing));
   recordUsage({
     service: "Claude",
     model: response.model,
@@ -410,7 +454,7 @@ const PictureSchema = z.object({ bild: z.string() });
 /** Describes a dream's core scene for the drawing, without names. */
 export async function describeScene(dream: Dream): Promise<string> {
   if (mock) return "Ein Haus am Meer, in dessen Flur das Wasser steht. Zwei Gestalten sehen zu.";
-  const result = await structured(() =>
+  const result = await structured(PATIENCE.quick, (limit) =>
     claude().beta.messages.parse({
       model: FOLLOW_UP_MODEL,
       max_tokens: 4000,
@@ -423,7 +467,7 @@ export async function describeScene(dream: Dream): Promise<string> {
       system: `Du beschreibst die Kernszene eines Traums für eine Zeichnung: ein bis zwei Sätze, höchstens vierzig Wörter.
 Beschreibe nur, was zu sehen ist: Ort, Gestalten, das Seltsame. Die Beschreibung verlässt das private Tagebuch, deshalb enthält sie keine Namen und keine Verwandtschaft ("eine Frau" statt "Mama"), keine Gefühle und keine Angaben zum Zeichenstil.`,
       messages: [{ role: "user", content: dreamText(dream) }],
-    }),
+    }, limit),
   );
   return result?.bild.trim() ?? "";
 }
@@ -435,7 +479,7 @@ const IntentionSchema = z.object({ satz: z.string() });
 /** Turns what the person wants to dream about into one sentence to repeat. */
 export async function intentionSentence(wish: string): Promise<string> {
   if (mock) return "Heute Nacht fliege ich über das Meer.";
-  const result = await structured(() =>
+  const result = await structured(PATIENCE.quick, (limit) =>
     claude().beta.messages.parse({
       model: FOLLOW_UP_MODEL,
       max_tokens: 4000,
@@ -454,7 +498,7 @@ Formuliere daraus genau einen Satz, den sich die Person beim Einschlafen vorsage
 - nah an den eigenen Worten der Person, ohne etwas hinzuzudichten
 Beispiel: "Heute Nacht fliege ich über das Meer."`,
       messages: [{ role: "user", content: `<wunsch>\n${wish}\n</wunsch>` }],
-    }),
+    }, limit),
   );
   return result?.satz.trim() ?? "";
 }
@@ -516,7 +560,7 @@ export async function weekOpening(facts: WeekFacts): Promise<WeekOpening> {
       question: "Welcher Moment aus den Träumen dieser Woche ist dir am stärksten geblieben?",
     };
   }
-  const result = await structured(() =>
+  const result = await structured(PATIENCE.writing, (limit) =>
     claude().beta.messages.parse({
       model: ENTRY_MODEL,
       max_tokens: 12000,
@@ -533,7 +577,7 @@ Schreibe den Auftakt des Rückblicks:
 - nachtuebung: ein bis zwei Sätze, die Nächte mit und ohne Nachtübung vergleichen (Erinnerung, Klarheit, luzide Träume). Gab es keine Nachtübung oder zu wenige Nächte für einen Vergleich, sag das schlicht, ohne zu drängen.
 - frage: genau eine offene Frage an die Person, die sie in ein, zwei Sätzen mündlich beantworten kann und die an etwas Konkretes aus dieser Woche anknüpft.`,
       messages: [{ role: "user", content: weekText(facts) }],
-    }),
+    }, limit),
   );
   if (!result) {
     throw new HttpError(502, "Der Wochenrückblick konnte gerade nicht geschrieben werden.");
@@ -563,7 +607,7 @@ export async function weekEnding(
       nextSign: candidates[0] ?? "Wasser im Flur",
     };
   }
-  const result = await structured(() =>
+  const result = await structured(PATIENCE.writing, (limit) =>
     claude().beta.messages.parse({
       model: ENTRY_MODEL,
       max_tokens: 12000,
@@ -601,7 +645,7 @@ ${candidates.join(", ") || "(keine)"}
 </kandidaten>`,
         },
       ],
-    }),
+    }, limit),
   );
   if (!result) {
     throw new HttpError(502, "Der Wochenrückblick konnte gerade nicht abgeschlossen werden.");

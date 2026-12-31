@@ -43,6 +43,27 @@ function serviceAccount(): { client_email: string; private_key: string } {
   }
 }
 
+/**
+ * A request to Google that did not go through. `status` is 0 when no answer
+ * arrived at all.
+ */
+class SheetsError extends Error {
+  /**
+   * A row was to be added, and nobody knows whether it was: Google may have
+   * stored it before the answer got lost or turned into an error. Adding it
+   * again could write the row a second time.
+   */
+  unsure = false;
+
+  constructor(
+    public status: number,
+    detail: string,
+  ) {
+    super(`Google Sheets ${status}: ${detail.slice(0, 300)}`);
+    this.name = "SheetsError";
+  }
+}
+
 let jwt: JWT | null = null;
 
 async function sheets(pathAndQuery: string, init: { method?: string; body?: unknown } = {}) {
@@ -57,22 +78,27 @@ async function sheets(pathAndQuery: string, init: { method?: string; body?: unkn
     });
   }
   const { token } = await jwt.getAccessToken();
-  const response = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}${pathAndQuery}`,
-    {
+  let response: Response;
+  let answer: string;
+  try {
+    response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}${pathAndQuery}`, {
       method: init.method ?? "GET",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
       body: init.body === undefined ? undefined : JSON.stringify(init.body),
-    },
-  );
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Google Sheets ${response.status}: ${detail.slice(0, 300)}`);
+    });
+    answer = await response.text();
+  } catch (error) {
+    throw new SheetsError(0, error instanceof Error ? error.message : "keine Antwort");
   }
-  return response.json();
+  if (!response.ok) throw new SheetsError(response.status, answer);
+  try {
+    return JSON.parse(answer);
+  } catch {
+    throw new SheetsError(0, "Antwort nicht lesbar");
+  }
 }
 
 /** A1 range for a tab, quoted so names with spaces or umlauts work. */
@@ -127,11 +153,19 @@ const googleBackend: Backend = {
     // far out of sight. So the first row that is really free is looked up here.
     const data = await sheets(`/values/${range(tab)}?valueRenderOption=UNFORMATTED_VALUE`);
     const free = firstFreeRow((data.values ?? []) as unknown[][]);
-    if (free !== null) return googleBackend.update(tab, free, row);
-    await sheets(`/values/${range(tab, "A1")}:append?${RAW}&insertDataOption=INSERT_ROWS`, {
-      method: "POST",
-      body: { values: [row] },
-    });
+    try {
+      if (free !== null) return await googleBackend.update(tab, free, row);
+      await sheets(`/values/${range(tab, "A1")}:append?${RAW}&insertDataOption=INSERT_ROWS`, {
+        method: "POST",
+        body: { values: [row] },
+      });
+    } catch (error) {
+      // With 4xx Google has refused the request before writing anything. After
+      // any other failure the row may be there, and looking for a free row
+      // again would find the next one.
+      if (error instanceof SheetsError) error.unsure = error.status === 0 || error.status >= 500;
+      throw error;
+    }
   },
   async update(tab, rowNumber, row) {
     await sheets(`/values/${range(tab, `A${rowNumber}`)}?${RAW}`, {
@@ -271,7 +305,8 @@ const toCells = (header: string[], columns: readonly string[], values: Row): Cel
 /**
  * Runs `work` with the tab's header. If it fails, the remembered header may be
  * out of date (the tab was renamed or deleted by hand), so it is looked up
- * afresh and the work tried once more.
+ * afresh and the work tried once more. Not when a row may already have been
+ * added: trying again would write it twice.
  */
 async function withHeader<T>(
   tab: string,
@@ -282,7 +317,7 @@ async function withHeader<T>(
   try {
     return await work(await ensureHeader(tab, columns));
   } catch (error) {
-    if (!remembered) throw error;
+    if (!remembered || (error instanceof SheetsError && error.unsure)) throw error;
     headers.delete(tab);
     return work(await ensureHeader(tab, columns));
   }

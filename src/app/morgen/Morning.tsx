@@ -13,7 +13,7 @@ import { ApiError, getJson, goToSignIn, postJson } from "@/lib/client/api";
 import { audioMode, chime, keepClipsReady, unlockAudio } from "@/lib/client/audio";
 import { useAwake } from "@/lib/client/awake";
 import { saveDream, transcribe, type SavedDream } from "@/lib/client/dreams";
-import { enqueue, removeDream } from "@/lib/client/queue";
+import { enqueue, leaveOut, removeDream } from "@/lib/client/queue";
 import { withoutSilentTail } from "@/lib/client/heard";
 import { listenForSpeech, whenQuiet, type Verdict } from "@/lib/client/quiet";
 import { Recorder, recordingSupported } from "@/lib/client/recorder";
@@ -83,6 +83,8 @@ type Session = {
   /** Pieces of the recording in progress. */
   pieces: Blob[];
   order: number;
+  /** Where each piece stands among the recordings kept on the device. */
+  orders: WeakMap<Blob, number>;
   /** Resolves when every piece so far is stored on the device. */
   stored: Promise<unknown>;
   transcript: string;
@@ -186,12 +188,14 @@ export function Morning() {
     current.since = Date.now();
     current.busy = false;
     current.recorder.start((audio) => {
+      const order = current.order++;
       current.pieces.push(audio);
+      current.orders.set(audio, order);
       current.stored = current.stored.then(() =>
         enqueue({
           dreamId: current.dreamId,
           date: current.date,
-          order: current.order++,
+          order,
           question: question ?? "",
           source: "morgen",
           audio,
@@ -301,6 +305,7 @@ export function Morning() {
       voice: openVoice("morgen", settings, settings.briefing ? ["morgenansage"] : []),
       pieces: [],
       order: 0,
+      orders: new WeakMap(),
       stored: Promise.resolve(),
       transcript: "",
       followUps: [],
@@ -410,6 +415,13 @@ export function Morning() {
         verdict && verdict.reason !== "limit" && !current.deaf
           ? withoutSilentTail(current.pieces, current.checked, (piece) => current.recorder.silent(piece))
           : current.pieces;
+      // If the words cannot be read now, the recordings wait on the device and
+      // are read later without this conversation: the piece is left out then too.
+      const tail = current.pieces.at(-1);
+      const tailOrder = tail && pieces.length < current.pieces.length ? current.orders.get(tail) : undefined;
+      if (tailOrder !== undefined) {
+        current.stored = current.stored.then(() => leaveOut(current.dreamId, tailOrder).catch(() => undefined));
+      }
       const text = await textOf(current, pieces);
 
       if (now.question === null) {
@@ -429,11 +441,18 @@ export function Morning() {
       }
 
       if (!finish) {
-        const { question } = await postJson<{ question: string | null }>("/api/morning/question", {
-          transcript: current.transcript,
-          followUps: current.followUps,
-          nightNote: contextRef.current.nightNote,
-        });
+        let question: string | null = null;
+        try {
+          ({ question } = await postJson<{ question: string | null }>("/api/morning/question", {
+            transcript: current.transcript,
+            followUps: current.followUps,
+            nightNote: contextRef.current.nightNote,
+          }));
+        } catch (error) {
+          // Signed out, nothing can be saved either. Otherwise the dream is
+          // worth more than a question about it: the entry is written without.
+          if (error instanceof ApiError && error.unauthenticated) throw error;
+        }
         if (question) {
           const speech = await current.voice.text(question);
           if (session.current !== current) return speech?.stop();

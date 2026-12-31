@@ -145,3 +145,29 @@ describe("nights", () => {
     expect(await journal.clearNight(DATE, "abend")).toBe(false);
   });
 });
+
+describe("two requests at the same moment", () => {
+  it("store a dream once", async () => {
+    await Promise.all([journal.saveDream(told()), journal.saveDream(told())]);
+    expect(await journal.listDreams()).toHaveLength(1);
+  });
+
+  it("keep the same whisper once", async () => {
+    const whisper = { id: "n", date: DATE, text: "Boot" };
+    await Promise.all([journal.addNightNote(whisper), journal.addNightNote(whisper)]);
+    expect((await journal.listDreams()).map((dream) => dream.nightNote)).toEqual(["Boot"]);
+  });
+
+  it("note a night once, with what both know about it", async () => {
+    await Promise.all([journal.setNight(DATE, { remembered: true }), journal.setNight(DATE, { exercise: "MILD" })]);
+    expect(await journal.listNights()).toMatchObject([{ date: DATE, remembered: true, exercise: "MILD" }]);
+  });
+
+  it("still store the dream when the turn cannot be taken", async () => {
+    const store = await import("@/lib/server/store");
+    vi.spyOn(store, "claim").mockRejectedValue(new Error("Speicher nicht erreichbar"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await journal.saveDream(told());
+    expect(await journal.listDreams()).toHaveLength(1);
+  });
+});

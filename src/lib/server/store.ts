@@ -1,5 +1,6 @@
 import "server-only";
 import { BlobPreconditionFailedError, del, get, put } from "@vercel/blob";
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { ConfigError, isProduction } from "./env";
@@ -96,6 +97,40 @@ export async function changeJson<T>(name: string, change: (current: T | null) =>
       if (!(error instanceof BlobPreconditionFailedError) && found) throw error;
     }
   }
+}
+
+type Claims = Record<string, { by: string; until: number }>;
+
+/** Who is at work on what right now. One small file: every change drops what has run out. */
+const CLAIMS = "laeuft.json";
+
+/**
+ * Takes a named turn for at most `seconds`, across all running copies of the
+ * server: of two requests that ask at the same moment, one gets it. Returns
+ * how to give it back, or null while someone else holds it. A holder that was
+ * cut off before giving it back loses it once its time is over.
+ */
+export async function claim(name: string, seconds: number): Promise<(() => Promise<void>) | null> {
+  const by = randomUUID();
+  const stored = await changeJson<Claims>(CLAIMS, (current) => {
+    const now = Date.now();
+    const running = Object.fromEntries(Object.entries(current ?? {}).filter(([, held]) => held.until > now));
+    return running[name] ? undefined : { ...running, [name]: { by, until: now + seconds * 1000 } };
+  });
+  if (stored?.[name]?.by !== by) return null;
+  return async () => {
+    try {
+      // Only while it is still ours: past its time, someone else may hold it by now.
+      await changeJson<Claims>(CLAIMS, (current) => {
+        if (current?.[name]?.by !== by) return undefined;
+        const { [name]: mine, ...others } = current;
+        void mine;
+        return others;
+      });
+    } catch (error) {
+      console.error("Ein Vortritt konnte nicht zurückgegeben werden; er läuft von selbst ab", error);
+    }
+  };
 }
 
 // --- Files (spoken texts, dream pictures) -----------------------------------
